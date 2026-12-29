@@ -4,10 +4,10 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
-import { SoundEngine } from "./audio.js";
-import { PhysicsWorld } from "./physics.js";
-import { FULL_TEXT_VERSES, NARRATION_ZONES } from "./textData.js";
-import { createPersonMesh, createCarriageMesh, createHawkMesh, createTigerSilhouette, createTumbleweed } from "./npcs.js";
+import { SoundEngine } from "./audio.js?v=4.1";
+import { PhysicsWorld } from "./physics.js?v=4.1";
+import { FULL_TEXT_VERSES, NARRATION_ZONES } from "./textData.js?v=4.1";
+import { createPersonMesh, createCarriageMesh, createHawkMesh, createTigerSilhouette, createTumbleweed } from "./npcs.js?v=4.1";
 
 const sound = new SoundEngine();
 const physics = new PhysicsWorld();
@@ -45,11 +45,24 @@ const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerH
 camera.rotation.order = "YXZ";
 scene.add(camera);
 
-const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
-composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.22, 0.55, 0.88));
-composer.addPass(new OutputPass());
-const pmrem = new THREE.PMREMGenerator(renderer); pmrem.compileEquirectangularShader();
+let composer = null;
+try {
+  composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.22, 0.55, 0.88));
+  composer.addPass(new OutputPass());
+} catch (err) {
+  console.warn("Post-processing unavailable, falling back to direct render:", err);
+  composer = null;
+}
+let pmrem = null;
+try {
+  pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+} catch (err) {
+  console.warn("PMREM unavailable:", err);
+  pmrem = null;
+}
 
 const hemiLight = new THREE.HemisphereLight("#f4c290", "#2c1f16", 0.65); scene.add(hemiLight);
 const sunLight = new THREE.DirectionalLight("#ffae5e", 4.0);
@@ -211,14 +224,23 @@ async function loadAct(idx, showTrans = true) {
   renderer.toneMappingExposure = sMeta.exposure;
 
   await new Promise((res) => {
-    texLoader.load(sMeta.sky, (t) => {
-      t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
-      scene.environment = pmrem.fromEquirectangular(t).texture; scene.background = t; res();
+    texLoader.load(`${sMeta.sky}?v=4.1`, (t) => {
+      try {
+        t.mapping = THREE.EquirectangularReflectionMapping;
+        t.colorSpace = THREE.SRGBColorSpace;
+        scene.background = t;
+        if (pmrem) {
+          scene.environment = pmrem.fromEquirectangular(t).texture;
+        }
+      } catch (err) {
+        console.warn("Sky PMREM skipped:", err);
+      }
+      res();
     }, undefined, () => res());
   });
 
   await new Promise((res, rej) => {
-    gltfLoader.load(sMeta.glb, (gltf) => {
+    gltfLoader.load(`${sMeta.glb}?v=4.1`, (gltf) => {
       gltf.scene.traverse((o) => {
         if (o.isMesh) {
           o.castShadow = !["CleanStone", "RuinedGround", "SnowGround", "PoplarLeaf", "WillowLeaf", "JadeLeaf", "CanalWater"].includes(o.name);
@@ -548,13 +570,22 @@ audioBtn.addEventListener("click", () => { const n = !sound.enabled; sound.setEn
 textBtn.addEventListener("click", () => { refreshTextDrawer(); textDrawer.classList.toggle("hidden"); });
 relicBtn.addEventListener("click", () => { refreshTextDrawer(); textDrawer.classList.toggle("hidden"); });
 closeTextBtn.addEventListener("click", () => textDrawer.classList.add("hidden"));
-window.addEventListener("resize", () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); composer.setSize(window.innerWidth, window.innerHeight); });
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  if (composer) composer.setSize(window.innerWidth, window.innerHeight);
+});
 
 async function boot() {
-  loadingFill.style.width = "25%";
-  state.meta = await (await fetch("assets/scenes_meta.json", { cache: "no-store" })).json();
+  loadingFill.style.width = "20%";
+  loadingStatus.textContent = "讀取場景配置中…";
+  const res = await fetch("assets/scenes_meta.json?v=4.1", { cache: "no-store" });
+  if (!res.ok) throw new Error(`scenes_meta.json HTTP ${res.status}`);
+  state.meta = await res.json();
   state.dpadVisible = "ontouchstart" in window || navigator.maxTouchPoints > 0;
   loadingFill.style.width = "55%";
+  loadingStatus.textContent = "載入第一段廣陵古城模型…";
   await loadAct(0, false);
   loadingFill.style.width = "100%";
   setTimeout(() => { loadingScreen.classList.add("hidden"); titleScreen.classList.remove("hidden"); state.mode = "title"; }, 250);
@@ -644,8 +675,29 @@ function animate(now) {
     } else { interactPrompt.classList.add("hidden"); mobileInteractBtn.classList.add("hidden"); }
   }
 
-  composer.render();
+  if (composer) {
+    try {
+      composer.render();
+    } catch (err) {
+      console.warn("Composer render failed, falling back:", err);
+      composer = null;
+      renderer.render(scene, camera);
+    }
+  } else {
+    renderer.render(scene, camera);
+  }
 }
+
+window.addEventListener("error", (ev) => {
+  if (state.mode === "loading") {
+    loadingStatus.textContent = "載入失敗：" + (ev.message || "未知錯誤");
+  }
+});
+window.addEventListener("unhandledrejection", (ev) => {
+  if (state.mode === "loading") {
+    loadingStatus.textContent = "載入失敗：" + (ev.reason?.message || ev.reason || "未知錯誤");
+  }
+});
 
 boot().catch((e) => { console.error(e); loadingStatus.textContent = "載入失敗：" + (e?.message || "請重新整理網頁"); });
 requestAnimationFrame(animate);
