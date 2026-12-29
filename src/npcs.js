@@ -60,7 +60,7 @@ export function createCarriageMesh() {
   rim.position.y = 1.56; g.add(rim);
 
   const wheels = [];
-  for (const sx of (-0.82, 0.82)) {
+  for (const sx of [-0.82, 0.82]) {
     const w = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.12, 16), wood);
     w.rotation.z = Math.PI * 0.5;
     w.position.set(sx, 0.56, 0);
