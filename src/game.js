@@ -552,7 +552,7 @@ window.addEventListener("resize", () => { camera.aspect = window.innerWidth / wi
 
 async function boot() {
   loadingFill.style.width = "25%";
-  state.meta = await (await fetch("assets/scenes_meta.json")).json();
+  state.meta = await (await fetch("assets/scenes_meta.json", { cache: "no-store" })).json();
   state.dpadVisible = "ontouchstart" in window || navigator.maxTouchPoints > 0;
   loadingFill.style.width = "55%";
   await loadAct(0, false);
@@ -647,5 +647,5 @@ function animate(now) {
   composer.render();
 }
 
-boot().catch((e) => { console.error(e); loadingStatus.textContent = "載入失敗，請重新整理網頁"; });
+boot().catch((e) => { console.error(e); loadingStatus.textContent = "載入失敗：" + (e?.message || "請重新整理網頁"); });
 requestAnimationFrame(animate);
