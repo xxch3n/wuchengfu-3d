@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>蕪城賦：殘陽黃埃 — 3D 第一人稱寫實探索</title>
+  <title>蕪城賦：四幕史詩 3D — 鮑照名篇第一人稱體驗</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;700&display=swap" rel="stylesheet">
@@ -19,29 +19,44 @@
 </head>
 <body>
   <div id="app">
-    <canvas id="game-canvas" aria-label="蕪城賦殘陽黃埃 3D 寫實世界"></canvas>
+    <canvas id="game-canvas" aria-label="蕪城賦四幕 3D 寫實世界"></canvas>
     <div id="cinematic-vignette" aria-hidden="true"></div>
 
-    <!-- 載入中畫面 -->
-    <div id="loading-screen">
-      <div class="loading-inner">
-        <div class="seal-mark">廣陵</div>
-        <h2 class="loading-title">展卷載入中…</h2>
-        <div class="loading-bar"><div id="loading-fill"></div></div>
-        <p id="loading-status" class="loading-status">正在讀取 Blender 高精古城模型與 PBR 貼圖</p>
+    <!-- 轉場墨幕 -->
+    <div id="act-transition" class="hidden" aria-live="polite">
+      <div class="trans-inner">
+        <div id="trans-act" class="seal-mark">第一幕</div>
+        <h2 id="trans-title" class="trans-title">漕渠形勝・昔日廣陵</h2>
+        <p id="trans-quote" class="trans-quote">「柂以漕渠，軸以崑崗，重江複關之澳，四會五達之莊。」</p>
       </div>
     </div>
 
-    <!-- 遊戲首頁 -->
+    <!-- 載入畫面 -->
+    <div id="loading-screen">
+      <div class="loading-inner">
+        <div class="seal-mark">廣陵四幕</div>
+        <h2 class="loading-title">展卷載入中…</h2>
+        <div class="loading-bar"><div id="loading-fill"></div></div>
+        <p id="loading-status" class="loading-status">正在載入 Blender 建構之場景與物理碰撞網格</p>
+      </div>
+    </div>
+
+    <!-- 遊戲首頁 + 章節直達 -->
     <div id="title-screen" class="hidden">
       <div class="title-inner">
-        <div class="seal-mark">南朝・鮑照</div>
+        <div class="seal-mark">南朝宋・鮑照《蕪城賦》</div>
         <h1 class="main-title">蕪城賦</h1>
-        <p class="subtitle">殘陽黃埃・廣陵遺址第一人稱尋寶</p>
+        <p class="subtitle">四幕興衰史詩・Blender 寫實第一人稱體驗</p>
         <div class="title-rule" aria-hidden="true"></div>
-        <p class="title-quote">「直視千里外，唯見起黃埃。」</p>
-        <button id="start-btn" class="seal-btn" type="button">開始遊戲</button>
-        <p class="controls-note">七處遺珍・四重機關・約 4–5 分鐘完整探索<br>電腦：WASD 走動・滑鼠轉視角・E 互動・ESC 退出　｜　平板／手機：大尺寸方向鍵・右側滑動轉向</p>
+        <p class="title-quote">「千齡兮萬代，共盡兮何言。」</p>
+        <button id="start-btn" class="seal-btn" type="button">啟程入城</button>
+        <div class="chapter-select-row">
+          <button class="chap-chip" data-act="0" type="button">壹・昔日廣陵</button>
+          <button class="chap-chip" data-act="1" type="button">貳・崇墉鐵關</button>
+          <button class="chap-chip" data-act="2" type="button">參・荒城魅影</button>
+          <button class="chap-chip" data-act="3" type="button">肆・邊風孤臺</button>
+        </div>
+        <p class="controls-note">電腦：WASD 移動・Shift 奔跑・滑鼠轉向・E 互動・F 提燈・ESC 退出　｜　平板／手機：大尺寸方向鍵・右側滑動轉向</p>
       </div>
     </div>
 
@@ -49,22 +64,29 @@
     <header id="hud" class="hidden">
       <div class="hud-left">
         <div class="zone-card">
-          <span id="zone-seal" class="mini-seal">壹</span>
+          <span id="act-seal" class="mini-seal">壹</span>
           <div class="zone-meta">
-            <span id="zone-name" class="zone-name">漕渠南關</span>
-            <span id="zone-sub" class="zone-sub">00:00</span>
+            <span id="act-name" class="zone-name">漕渠形勝</span>
+            <span id="timer-text" class="zone-sub">00:00</span>
           </div>
         </div>
       </div>
 
       <div class="hud-center">
-        <div id="objective-pill" class="objective-pill">探索兩側廢墟院落，尋訪廣陵七遺珍</div>
+        <div id="compass-bar" class="compass-bar" aria-hidden="true">
+          <span id="compass-dir" class="compass-dir">北</span>
+          <span class="compass-sep">｜</span>
+          <span id="objective-text" class="objective-text">踏過石橋，點燃三座市井烽櫓</span>
+        </div>
       </div>
 
       <div class="hud-right">
-        <button id="clues-btn" class="relic-pill clickable" type="button" title="打開線索詩卷">
+        <button id="clues-btn" class="relic-pill clickable" type="button" title="打開詩卷線索錄">
           <span class="mini-seal small">珍</span>
-          <span id="relic-count">0 / 7</span>
+          <span id="relic-count">0 / 10</span>
+        </button>
+        <button id="lantern-btn" class="hud-btn" type="button" title="開關青銅提燈 (F)">
+          <span>燈</span>
         </button>
         <button id="dpad-toggle-btn" class="hud-btn" type="button" title="顯示或隱藏方向鍵">
           <span>鍵</span>
@@ -94,34 +116,40 @@
       </div>
     </aside>
 
-    <!-- 線索詩卷側欄 -->
-    <aside id="clues-drawer" class="hidden" aria-label="遺珍線索詩卷">
+    <!-- 詩卷線索側欄 -->
+    <aside id="clues-drawer" class="hidden" aria-label="蕪城賦詩卷典故">
       <div class="drawer-header">
         <div class="drawer-title-group">
           <span class="mini-seal">卷</span>
-          <h2>廣陵線索錄</h2>
+          <h2>廣陵詩卷典故</h2>
         </div>
-        <button id="close-clues-btn" class="drawer-close" type="button" aria-label="關閉線索">✕</button>
+        <button id="close-clues-btn" class="drawer-close" type="button" aria-label="關閉">✕</button>
       </div>
-      <p class="drawer-desc">古物隱於殘牆院落之間，依詩句線索仔細尋訪。</p>
+      <p class="drawer-desc">十件古物與銘文散落四幕之間，每件皆對應鮑照原文典故。</p>
       <div id="clues-list" class="clues-list"></div>
     </aside>
 
-    <!-- 暫停／退出選單 -->
+    <!-- 暫停／退出／跳幕選單 -->
     <div id="pause-screen" class="hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
       <div class="pause-card">
         <div class="seal-mark">駐足</div>
         <h2 id="pause-title" class="pause-heading">暫停探索</h2>
-        <p class="pause-stats" id="pause-stats">已尋獲遺珍 0 / 7　｜　機關 0 / 4</p>
+        <p class="pause-stats" id="pause-stats">已尋獲遺珍 0 / 10　｜　機關 0 / 4</p>
+        <div class="chapter-select-row compact">
+          <button class="chap-chip" data-act="0" type="button">第一幕</button>
+          <button class="chap-chip" data-act="1" type="button">第二幕</button>
+          <button class="chap-chip" data-act="2" type="button">第三幕</button>
+          <button class="chap-chip" data-act="3" type="button">第四幕</button>
+        </div>
         <div class="pause-actions">
           <button id="resume-btn" class="seal-btn" type="button">繼續探索</button>
-          <button id="pause-restart-btn" class="seal-btn secondary" type="button">重新開始</button>
+          <button id="pause-restart-btn" class="seal-btn secondary" type="button">重開本幕</button>
           <button id="exit-title-btn" class="seal-btn secondary" type="button">返回首頁</button>
         </div>
       </div>
     </div>
 
-    <!-- 手機／平板大尺寸方向鍵（左下角）與互動大鈕（右下角） -->
+    <!-- 手機／平板大尺寸方向鍵與互動鈕 -->
     <div id="mobile-controls" class="hidden" aria-label="觸控方向鍵">
       <div class="dpad">
         <button class="dpad-btn up" data-dir="forward" type="button" aria-label="向前">▲</button>
@@ -138,10 +166,10 @@
       </button>
     </div>
 
-    <!-- 結束畫面：蕪城之歌 -->
+    <!-- 終章畫面：蕪城之歌 -->
     <div id="ending-screen" class="hidden" role="dialog" aria-modal="true" aria-labelledby="ending-title">
       <div class="ending-card">
-        <div class="seal-mark">悲歌終章</div>
+        <div class="seal-mark">四幕終章</div>
         <h2 id="ending-title" class="ending-heading">蕪城之歌</h2>
         <div class="ending-poem">
           <p>邊風急兮城上寒，</p>
@@ -150,22 +178,13 @@
           <p>共盡兮何言！</p>
         </div>
         <div class="ending-stats">
-          <div class="stat-box">
-            <span class="stat-label">耗時</span>
-            <strong id="stat-time">00:00</strong>
-          </div>
-          <div class="stat-box">
-            <span class="stat-label">遺珍</span>
-            <strong id="stat-relics">0 / 7</strong>
-          </div>
-          <div class="stat-box">
-            <span class="stat-label">機關</span>
-            <strong id="stat-mechs">0 / 4</strong>
-          </div>
+          <div class="stat-box"><span class="stat-label">總耗時</span><strong id="stat-time">00:00</strong></div>
+          <div class="stat-box"><span class="stat-label">遺珍</span><strong id="stat-relics">0 / 10</strong></div>
+          <div class="stat-box"><span class="stat-label">機關</span><strong id="stat-mechs">0 / 4</strong></div>
         </div>
         <div class="ending-actions">
           <button id="roam-btn" class="seal-btn secondary" type="button">自由漫步</button>
-          <button id="restart-btn" class="seal-btn" type="button">再遊廣陵</button>
+          <button id="restart-btn" class="seal-btn" type="button">重覽四幕</button>
         </div>
       </div>
     </div>
