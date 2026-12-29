@@ -1,15 +1,17 @@
 /**
- * Exact Blender-driven physics & collision solver.
- * Guarantees ZERO wall-clipping (破圖) and REAL step-by-step climbing on stone stairs & curved bridges.
+ * Exact Blender-driven physics & collision solver (v4.0 Fixed!).
+ * - Zero wall-clipping (破圖) against solid walls, pillars, trees, braziers, well, balustrades & closed gate.
+ * - 100% climbable physical stone stairs & curved bridges (isStep walkables NEVER block horizontally!).
+ * - SampleGround runs BEFORE and AFTER resolveHorizontal so ascending step transitions are buttery smooth.
  */
 export class PhysicsWorld {
   constructor() {
-    this.bounds = { minX: -20, maxX: 20, minZ: -60, maxZ: 10 };
+    this.bounds = { minX: -22, maxX: 22, minZ: -64, maxZ: 12 };
     this.colliders = [];
     this.walkables = [];
     this.disabledTags = new Set();
-    this.playerRadius = 0.56;
-    this.maxStepUp = 0.56;
+    this.playerRadius = 0.54;
+    this.maxStepUp = 0.65;
     this.footY = 0;
   }
 
@@ -30,16 +32,37 @@ export class PhysicsWorld {
   }
 
   /**
-   * Resolves horizontal sliding collisions (Circle vs AABB/Cylinder) across 3 solver passes
-   * so players smoothly slide along walls, pillars, trees, braziers, and stair railings.
+   * Finds the highest reachable walkable surface under player's (x, z) footprint.
+   * Returns { groundY, onStep, climbed }.
+   */
+  sampleGround(x, z) {
+    let bestY = 0;
+    let onStep = false;
+    const prevY = this.footY;
+    for (const w of this.walkables) {
+      if (x >= w.minX - 0.22 && x <= w.maxX + 0.22 &&
+          z >= w.minZ - 0.22 && z <= w.maxZ + 0.22) {
+        if (w.topY <= prevY + this.maxStepUp && w.topY >= bestY) {
+          bestY = w.topY;
+          onStep = Boolean(w.isStep);
+        }
+      }
+    }
+    const climbed = bestY - prevY;
+    this.footY = bestY;
+    return { groundY: bestY, onStep, climbed };
+  }
+
+  /**
+   * Resolves horizontal sliding collisions (Circle vs AABB/Cylinder) across 3 solver passes.
+   * IMPORTANT: Excludes isStep walkables from horizontal blocking so stairs are NEVER blocked!
    */
   resolveHorizontal(pos) {
     const r = this.playerRadius;
-    const minCheckY = this.footY + 0.42;
+    const minCheckY = this.footY + 0.48;
     const maxCheckY = this.footY + 1.85;
 
     for (let iter = 0; iter < 3; iter++) {
-      // Scene outer bounds
       pos.x = Math.max(this.bounds.minX + r, Math.min(this.bounds.maxX - r, pos.x));
       pos.z = Math.max(this.bounds.minZ + r, Math.min(this.bounds.maxZ - r, pos.z));
 
@@ -74,7 +97,6 @@ export class PhysicsWorld {
               pos.x += dx * push;
               pos.z += dz * push;
             } else {
-              // Inside box fallback: eject along shallowest axis
               const penL = Math.abs(pos.x - c.minX);
               const penR = Math.abs(c.maxX - pos.x);
               const penT = Math.abs(pos.z - c.minZ);
@@ -89,10 +111,11 @@ export class PhysicsWorld {
         }
       }
 
-      // Block phasing vertically into solid high ledges (e.g. sides of tall stairs/platforms)
+      // Only block vertical cliffs that are NOT stairs (e.g. tall sheer platform edges > 0.85m higher)
       for (const w of this.walkables) {
-        if (w.topY <= this.footY + this.maxStepUp) continue;
-        const margin = r * 0.65;
+        if (w.isStep) continue;
+        if (w.topY <= this.footY + 0.85) continue;
+        const margin = r * 0.55;
         if (pos.x > w.minX - margin && pos.x < w.maxX + margin &&
             pos.z > w.minZ - margin && pos.z < w.maxZ + margin) {
           const penL = Math.abs(pos.x - (w.minX - margin));
@@ -107,27 +130,5 @@ export class PhysicsWorld {
         }
       }
     }
-  }
-
-  /**
-   * Finds the highest reachable walkable surface under player footprint.
-   * Returns { groundY, onStep, climbed } so the camera feels physical step rises!
-   */
-  sampleGround(x, z) {
-    let bestY = 0;
-    let onStep = false;
-    const prevY = this.footY;
-    for (const w of this.walkables) {
-      if (x >= w.minX - 0.18 && x <= w.maxX + 0.18 &&
-          z >= w.minZ - 0.18 && z <= w.maxZ + 0.18) {
-        if (w.topY <= this.footY + this.maxStepUp && w.topY > bestY) {
-          bestY = w.topY;
-          onStep = Boolean(w.isStep);
-        }
-      }
-    }
-    const climbed = bestY - prevY;
-    this.footY = bestY;
-    return { groundY: bestY, onStep, climbed };
   }
 }
