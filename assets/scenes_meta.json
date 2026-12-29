@@ -1,5 +1,5 @@
 {
-  "version": "4.0",
+  "version": "5.0",
   "scenes": [
     {
       "id": "act1",
@@ -8,7 +8,7 @@
       "glb": "assets/act1_guangling.glb",
       "sky": "assets/sky_act1_morning.jpg",
       "fogColor": "#c9a87c",
-      "fogDensity": 0.0076,
+      "fogDensity": 0.0074,
       "sunColor": "#ffd596",
       "sunIntensity": 3.8,
       "hemiSky": "#d8ecff",
@@ -355,8 +355,80 @@
         },
         {
           "type": "box",
-          "minX": -13.1,
-          "maxX": -11.9,
+          "minX": -5.275,
+          "maxX": -3.925,
+          "minY": 0.0,
+          "maxY": 0.44,
+          "minZ": -28.675,
+          "maxZ": -27.325
+        },
+        {
+          "type": "box",
+          "minX": 3.925,
+          "maxX": 5.275,
+          "minY": 0.0,
+          "maxY": 0.44,
+          "minZ": -28.675,
+          "maxZ": -27.325
+        },
+        {
+          "type": "box",
+          "minX": -5.275,
+          "maxX": -3.925,
+          "minY": 0.0,
+          "maxY": 0.44,
+          "minZ": -46.675,
+          "maxZ": -45.325
+        },
+        {
+          "type": "box",
+          "minX": 3.925,
+          "maxX": 5.275,
+          "minY": 0.0,
+          "maxY": 0.44,
+          "minZ": -46.675,
+          "maxZ": -45.325
+        },
+        {
+          "type": "box",
+          "minX": -6.19,
+          "maxX": -5.41,
+          "minY": 0.0,
+          "maxY": 0.36,
+          "minZ": -6.39,
+          "maxZ": -5.61
+        },
+        {
+          "type": "box",
+          "minX": 5.41,
+          "maxX": 6.19,
+          "minY": 0.0,
+          "maxY": 0.36,
+          "minZ": -6.39,
+          "maxZ": -5.61
+        },
+        {
+          "type": "box",
+          "minX": -8.19,
+          "maxX": -7.41,
+          "minY": 0.0,
+          "maxY": 0.36,
+          "minZ": -37.39,
+          "maxZ": -36.61
+        },
+        {
+          "type": "box",
+          "minX": 7.41,
+          "maxX": 8.19,
+          "minY": 0.0,
+          "maxY": 0.36,
+          "minZ": -37.39,
+          "maxZ": -36.61
+        },
+        {
+          "type": "box",
+          "minX": -13.4,
+          "maxX": -12.2,
           "minY": 0.175,
           "maxY": 0.925,
           "minZ": -34.6,
@@ -403,96 +475,6 @@
           "maxY": 1.95
         },
         {
-          "type": "box",
-          "minX": -4.23,
-          "maxX": -3.37,
-          "minY": 0.0,
-          "maxY": 0.28,
-          "minZ": -5.43,
-          "maxZ": -4.57
-        },
-        {
-          "type": "box",
-          "minX": 3.37,
-          "maxX": 4.23,
-          "minY": 0.0,
-          "maxY": 0.28,
-          "minZ": -5.43,
-          "maxZ": -4.57
-        },
-        {
-          "type": "box",
-          "minX": -4.23,
-          "maxX": -3.37,
-          "minY": 0.0,
-          "maxY": 0.28,
-          "minZ": -28.43,
-          "maxZ": -27.57
-        },
-        {
-          "type": "box",
-          "minX": 3.37,
-          "maxX": 4.23,
-          "minY": 0.0,
-          "maxY": 0.28,
-          "minZ": -28.43,
-          "maxZ": -27.57
-        },
-        {
-          "type": "box",
-          "minX": -4.23,
-          "maxX": -3.37,
-          "minY": 0.0,
-          "maxY": 0.28,
-          "minZ": -48.43,
-          "maxZ": -47.57
-        },
-        {
-          "type": "box",
-          "minX": 3.37,
-          "maxX": 4.23,
-          "minY": 0.0,
-          "maxY": 0.28,
-          "minZ": -48.43,
-          "maxZ": -47.57
-        },
-        {
-          "type": "box",
-          "minX": -6.19,
-          "maxX": -5.41,
-          "minY": 0.0,
-          "maxY": 0.36,
-          "minZ": -9.89,
-          "maxZ": -9.11
-        },
-        {
-          "type": "box",
-          "minX": 5.41,
-          "maxX": 6.19,
-          "minY": 0.0,
-          "maxY": 0.36,
-          "minZ": -9.89,
-          "maxZ": -9.11
-        },
-        {
-          "type": "box",
-          "minX": -7.19,
-          "maxX": -6.41,
-          "minY": 0.0,
-          "maxY": 0.36,
-          "minZ": -42.39,
-          "maxZ": -41.61
-        },
-        {
-          "type": "box",
-          "minX": 6.41,
-          "maxX": 7.19,
-          "minY": 0.0,
-          "maxY": 0.36,
-          "minZ": -42.39,
-          "maxZ": -41.61
-        },
-        {
           "type": "cyl",
           "x": -9.5,
           "z": -6,
@@ -510,23 +492,23 @@
         },
         {
           "type": "cyl",
-          "x": -15.8,
-          "z": -26,
+          "x": -16.2,
+          "z": -25,
           "r": 0.58,
           "minY": 0,
           "maxY": 4.5
         },
         {
           "type": "cyl",
-          "x": 15.8,
-          "z": -26,
+          "x": 16.2,
+          "z": -25,
           "r": 0.58,
           "minY": 0,
           "maxY": 4.5
         },
         {
           "type": "cyl",
-          "x": -16,
+          "x": -16.2,
           "z": -48,
           "r": 0.58,
           "minY": 0,
@@ -534,7 +516,7 @@
         },
         {
           "type": "cyl",
-          "x": 16,
+          "x": 16.2,
           "z": -48,
           "r": 0.58,
           "minY": 0,
@@ -680,8 +662,8 @@
           "isStep": true
         },
         {
-          "minX": -17.3,
-          "maxX": -7.7,
+          "minX": -17.6,
+          "maxX": -8.0,
           "minZ": -38.8,
           "maxZ": -29.2,
           "topY": 0.32,
@@ -707,7 +689,7 @@
     },
     {
       "id": "act2",
-      "title": "當下蕪城・荒景魅影",
+      "title": "澤葵依井・當下蕪城",
       "short": "第二幕",
       "glb": "assets/act2_wucheng.glb",
       "sky": "assets/sky_dusk.jpg",
@@ -929,30 +911,30 @@
         },
         {
           "type": "box",
-          "minX": -4.575,
-          "maxX": -3.425,
+          "minX": -5.025,
+          "maxX": -3.775,
           "minY": 0.0,
-          "maxY": 0.7,
-          "minZ": -47.575,
-          "maxZ": -46.425
+          "maxY": 0.76,
+          "minZ": -47.125,
+          "maxZ": -45.875
         },
         {
           "type": "box",
-          "minX": -0.575,
-          "maxX": 0.575,
+          "minX": -0.625,
+          "maxX": 0.625,
           "minY": 0.0,
-          "maxY": 0.7,
-          "minZ": -47.575,
-          "maxZ": -46.425
+          "maxY": 0.76,
+          "minZ": -47.125,
+          "maxZ": -45.875
         },
         {
           "type": "box",
-          "minX": 3.425,
-          "maxX": 4.575,
+          "minX": 3.775,
+          "maxX": 5.025,
           "minY": 0.0,
-          "maxY": 0.7,
-          "minZ": -47.575,
-          "maxZ": -46.425
+          "maxY": 0.76,
+          "minZ": -47.125,
+          "maxZ": -45.875
         },
         {
           "type": "box",
@@ -1006,8 +988,8 @@
           "maxX": -3.37,
           "minY": 0.0,
           "maxY": 0.28,
-          "minZ": -42.43,
-          "maxZ": -41.57
+          "minZ": -41.43,
+          "maxZ": -40.57
         },
         {
           "type": "box",
@@ -1015,8 +997,8 @@
           "maxX": 4.23,
           "minY": 0.0,
           "maxY": 0.28,
-          "minZ": -42.43,
-          "maxZ": -41.57
+          "minZ": -41.43,
+          "maxZ": -40.57
         },
         {
           "type": "cyl",
@@ -1080,241 +1062,345 @@
     },
     {
       "id": "act3",
-      "title": "薰歇燼滅・宮苑遺夢",
+      "title": "歌堂舞閣・薰歇燼滅",
       "short": "第三幕",
       "glb": "assets/act3_palace.glb",
-      "sky": "assets/sky_act3_haunted.jpg",
-      "fogColor": "#43483c",
-      "fogDensity": 0.0135,
-      "sunColor": "#deb07d",
-      "sunIntensity": 2.2,
-      "hemiSky": "#7f9486",
-      "hemiGround": "#24221a",
-      "hemiIntensity": 0.54,
-      "exposure": 1.2,
+      "sky": "assets/sky_act1_morning.jpg",
+      "fogColor": "#c9a478",
+      "fogDensity": 0.0072,
+      "sunColor": "#ffcf8c",
+      "sunIntensity": 3.4,
+      "hemiSky": "#ffe6c4",
+      "hemiGround": "#4c392a",
+      "hemiIntensity": 0.8,
+      "exposure": 1.18,
       "spawn": [
         0,
         0,
         5.5
       ],
       "spawnYaw": 0,
-      "lanternAuto": true,
+      "lanternAuto": false,
       "bounds": {
-        "minX": -18.2,
-        "maxX": 18.2,
-        "minZ": -56.0,
+        "minX": -19.2,
+        "maxX": 19.2,
+        "minZ": -58.0,
         "maxZ": 8.8
       },
       "colliders": [
         {
           "type": "box",
-          "minX": -20.4,
-          "maxX": -18.6,
+          "minX": -21.3,
+          "maxX": -19.7,
           "minY": 0.0,
-          "maxY": 5.6,
-          "minZ": -62.0,
-          "maxZ": 6.0
+          "maxY": 7.6,
+          "minZ": -65.0,
+          "maxZ": 9.0
         },
         {
           "type": "box",
-          "minX": 18.6,
-          "maxX": 20.4,
+          "minX": 19.7,
+          "maxX": 21.3,
           "minY": 0.0,
-          "maxY": 5.6,
-          "minZ": -62.0,
-          "maxZ": 6.0
+          "maxY": 7.6,
+          "minZ": -65.0,
+          "maxZ": 9.0
         },
         {
           "type": "box",
-          "minX": -20.0,
-          "maxX": 20.0,
+          "minX": -21.0,
+          "maxX": 21.0,
           "minY": 0.0,
-          "maxY": 5.2,
+          "maxY": 5.6,
           "minZ": 9.3,
           "maxZ": 10.7
         },
         {
           "type": "cyl",
-          "x": -5.4,
-          "z": -19.2,
+          "x": -6.8,
+          "z": -15.4,
           "r": 0.58,
           "minY": 0,
           "maxY": 4.5
         },
         {
           "type": "cyl",
-          "x": 5.4,
-          "z": -19.2,
+          "x": 6.8,
+          "z": -15.4,
           "r": 0.58,
           "minY": 0,
           "maxY": 4.5
         },
         {
           "type": "cyl",
-          "x": -5.4,
-          "z": -28.8,
+          "x": -6.8,
+          "z": -28.6,
           "r": 0.58,
           "minY": 0,
           "maxY": 4.5
         },
         {
           "type": "cyl",
-          "x": 5.4,
-          "z": -28.8,
+          "x": 6.8,
+          "z": -28.6,
           "r": 0.58,
           "minY": 0,
           "maxY": 4.5
         },
         {
           "type": "cyl",
-          "x": -10.2,
-          "z": -17.2,
-          "r": 0.34,
-          "minY": 0.64,
-          "maxY": 4.64
-        },
-        {
-          "type": "cyl",
-          "x": -14.8,
-          "z": -22.8,
-          "r": 0.34,
-          "minY": 0.64,
-          "maxY": 4.64
-        },
-        {
-          "type": "cyl",
-          "x": 10.5,
-          "z": -29.7,
-          "r": 0.22,
+          "x": -10.0,
+          "z": -15.6,
+          "r": 0.28,
           "minY": 0.72,
-          "maxY": 5.12
+          "maxY": 5.92
         },
         {
           "type": "cyl",
-          "x": 10.5,
-          "z": -34.3,
-          "r": 0.22,
+          "x": -10.0,
+          "z": -24.4,
+          "r": 0.28,
           "minY": 0.72,
-          "maxY": 5.12
+          "maxY": 5.92
         },
         {
           "type": "cyl",
-          "x": 15.1,
-          "z": -29.7,
-          "r": 0.22,
+          "x": -16.4,
+          "z": -15.6,
+          "r": 0.28,
           "minY": 0.72,
-          "maxY": 5.12
+          "maxY": 5.92
         },
         {
           "type": "cyl",
-          "x": 15.1,
-          "z": -34.3,
-          "r": 0.22,
+          "x": -16.4,
+          "z": -24.4,
+          "r": 0.28,
           "minY": 0.72,
-          "maxY": 5.12
+          "maxY": 5.92
+        },
+        {
+          "type": "cyl",
+          "x": 10.2,
+          "z": -20.4,
+          "r": 0.25,
+          "minY": 0.72,
+          "maxY": 5.52
+        },
+        {
+          "type": "cyl",
+          "x": 10.2,
+          "z": -27.6,
+          "r": 0.25,
+          "minY": 0.72,
+          "maxY": 5.52
+        },
+        {
+          "type": "cyl",
+          "x": 16.2,
+          "z": -20.4,
+          "r": 0.25,
+          "minY": 0.72,
+          "maxY": 5.52
+        },
+        {
+          "type": "cyl",
+          "x": 16.2,
+          "z": -27.6,
+          "r": 0.25,
+          "minY": 0.72,
+          "maxY": 5.52
         },
         {
           "type": "box",
-          "minX": -20.0,
-          "maxX": -3.1,
-          "minY": 0.0,
-          "maxY": 9.6,
-          "minZ": -54.0,
-          "maxZ": -50.0
+          "minX": -1.775,
+          "maxX": -1.225,
+          "minY": 0.525,
+          "maxY": 2.375,
+          "minZ": -47.35,
+          "maxZ": -46.25
         },
         {
           "type": "box",
-          "minX": 3.1,
-          "maxX": 20.0,
-          "minY": 0.0,
-          "maxY": 9.6,
-          "minZ": -54.0,
-          "maxZ": -50.0
+          "minX": 1.225,
+          "maxX": 1.775,
+          "minY": 0.525,
+          "maxY": 2.175,
+          "minZ": -47.35,
+          "maxZ": -46.25
+        },
+        {
+          "type": "cyl",
+          "x": -6.2,
+          "z": -45.5,
+          "r": 0.58,
+          "minY": 0,
+          "maxY": 4.5
+        },
+        {
+          "type": "cyl",
+          "x": 6.2,
+          "z": -45.5,
+          "r": 0.58,
+          "minY": 0,
+          "maxY": 4.5
         },
         {
           "type": "box",
-          "minX": -7.23,
-          "maxX": -6.37,
+          "minX": -21.0,
+          "maxX": -3.2,
           "minY": 0.0,
-          "maxY": 0.28,
-          "minZ": -24.43,
-          "maxZ": -23.57
+          "maxY": 10.6,
+          "minZ": -57.1,
+          "maxZ": -52.9
         },
         {
           "type": "box",
-          "minX": 6.37,
-          "maxX": 7.23,
+          "minX": 3.2,
+          "maxX": 21.0,
           "minY": 0.0,
-          "maxY": 0.28,
-          "minZ": -24.43,
-          "maxZ": -23.57
+          "maxY": 10.6,
+          "minZ": -57.1,
+          "maxZ": -52.9
         },
         {
           "type": "box",
-          "minX": -6.89,
-          "maxX": -6.11,
+          "minX": -5.875,
+          "maxX": -4.525,
           "minY": 0.0,
-          "maxY": 0.36,
-          "minZ": -10.39,
-          "maxZ": -9.61
+          "maxY": 0.44,
+          "minZ": -8.675,
+          "maxZ": -7.325
         },
         {
           "type": "box",
-          "minX": 6.11,
-          "maxX": 6.89,
+          "minX": 4.525,
+          "maxX": 5.875,
           "minY": 0.0,
-          "maxY": 0.36,
-          "minZ": -40.39,
-          "maxZ": -39.61
+          "maxY": 0.44,
+          "minZ": -8.675,
+          "maxZ": -7.325
         }
       ],
       "walkables": [
         {
-          "minX": -22.0,
-          "maxX": 22.0,
-          "minZ": -68.0,
-          "maxZ": 12.0,
+          "minX": -24.0,
+          "maxX": 24.0,
+          "minZ": -71.0,
+          "maxZ": 15.0,
           "topY": 0.0,
           "isStep": false
         },
         {
-          "minX": -5.75,
-          "maxX": 5.75,
-          "minZ": -29.75,
-          "maxZ": -18.25,
-          "topY": 0.16,
-          "isStep": true
-        },
-        {
-          "minX": -15.75,
-          "maxX": -9.25,
-          "minZ": -23.75,
-          "maxZ": -16.25,
-          "topY": 0.64,
-          "isStep": true
-        },
-        {
-          "minX": -9.4,
-          "maxX": -8.2,
-          "minZ": -21.8,
-          "maxZ": -18.2,
+          "minX": -6.8,
+          "maxX": 6.8,
+          "minZ": -16.025,
+          "maxZ": -15.175,
           "topY": 0.32,
           "isStep": true
         },
         {
-          "minX": 10.0,
-          "maxX": 15.6,
-          "minZ": -34.8,
-          "maxZ": -29.2,
+          "minX": -6.8,
+          "maxX": 6.8,
+          "minZ": -28.825,
+          "maxZ": -27.975,
+          "topY": 0.32,
+          "isStep": true
+        },
+        {
+          "minX": -6.825,
+          "maxX": -5.975,
+          "minZ": -28.0,
+          "maxZ": -16.0,
+          "topY": 0.32,
+          "isStep": true
+        },
+        {
+          "minX": 5.975,
+          "maxX": 6.825,
+          "minZ": -28.0,
+          "maxZ": -16.0,
+          "topY": 0.32,
+          "isStep": true
+        },
+        {
+          "minX": -1.9,
+          "maxX": 1.9,
+          "minZ": -15.15,
+          "maxZ": -13.85,
+          "topY": 0.24,
+          "isStep": true
+        },
+        {
+          "minX": -1.9,
+          "maxX": 1.9,
+          "minZ": -30.15,
+          "maxZ": -28.85,
+          "topY": 0.24,
+          "isStep": true
+        },
+        {
+          "minX": -1.9,
+          "maxX": 1.9,
+          "minZ": -29.1,
+          "maxZ": -14.9,
+          "topY": 0.44,
+          "isStep": true
+        },
+        {
+          "minX": -17.3,
+          "maxX": -9.1,
+          "minZ": -25.2,
+          "maxZ": -14.8,
           "topY": 0.72,
           "isStep": true
         },
         {
-          "minX": 8.8,
-          "maxX": 10.0,
-          "minZ": -33.6,
-          "maxZ": -30.4,
+          "minX": -9.25,
+          "maxX": -7.95,
+          "minZ": -22.2,
+          "maxZ": -17.8,
           "topY": 0.36,
+          "isStep": true
+        },
+        {
+          "minX": 9.4,
+          "maxX": 17.0,
+          "minZ": -28.3,
+          "maxZ": -19.7,
+          "topY": 0.72,
+          "isStep": true
+        },
+        {
+          "minX": 8.15,
+          "maxX": 9.45,
+          "minZ": -25.9,
+          "maxZ": -22.1,
+          "topY": 0.36,
+          "isStep": true
+        },
+        {
+          "minX": 5.7,
+          "maxX": 9.1,
+          "minZ": -25.2,
+          "maxZ": -22.8,
+          "topY": 0.41,
+          "isStep": true
+        },
+        {
+          "minX": 7.7,
+          "maxX": 13.3,
+          "minZ": -11.3,
+          "maxZ": -5.7,
+          "topY": 0.56,
+          "isStep": true
+        },
+        {
+          "minX": -3.2,
+          "maxX": 3.2,
+          "minZ": -47.8,
+          "maxZ": -43.2,
+          "topY": 0.7,
           "isStep": true
         }
       ]
