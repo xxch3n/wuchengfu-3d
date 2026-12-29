@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>蕪城賦：殘陽黃埃 — 3D 第一人稱寫實探索</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -28,7 +28,7 @@
         <div class="seal-mark">廣陵</div>
         <h2 class="loading-title">展卷載入中…</h2>
         <div class="loading-bar"><div id="loading-fill"></div></div>
-        <p id="loading-status" class="loading-status">正在讀取 Blender 寫實古城模型與 PBR 貼圖</p>
+        <p id="loading-status" class="loading-status">正在讀取 Blender 高精古城模型與 PBR 貼圖</p>
       </div>
     </div>
 
@@ -41,7 +41,7 @@
         <div class="title-rule" aria-hidden="true"></div>
         <p class="title-quote">「直視千里外，唯見起黃埃。」</p>
         <button id="start-btn" class="seal-btn" type="button">開始遊戲</button>
-        <p class="controls-note">電腦：WASD 走動・滑鼠轉視角・E 互動　｜　手機／平板：左下方向鍵・右側滑動轉向</p>
+        <p class="controls-note">七處遺珍・四重機關・約 4–5 分鐘完整探索<br>電腦：WASD 走動・滑鼠轉視角・E 互動・ESC 退出　｜　平板／手機：大尺寸方向鍵・右側滑動轉向</p>
       </div>
     </div>
 
@@ -58,19 +58,22 @@
       </div>
 
       <div class="hud-center">
-        <div id="objective-pill" class="objective-pill">沿殘陽大道前行，尋訪廣陵五遺珍</div>
+        <div id="objective-pill" class="objective-pill">探索兩側廢墟院落，尋訪廣陵七遺珍</div>
       </div>
 
       <div class="hud-right">
-        <div class="relic-pill" title="已尋獲遺珍">
+        <button id="clues-btn" class="relic-pill clickable" type="button" title="打開線索詩卷">
           <span class="mini-seal small">珍</span>
-          <span id="relic-count">0 / 5</span>
-        </div>
+          <span id="relic-count">0 / 7</span>
+        </button>
+        <button id="dpad-toggle-btn" class="hud-btn" type="button" title="顯示或隱藏方向鍵">
+          <span>鍵</span>
+        </button>
         <button id="audio-btn" class="hud-btn" type="button" title="開關音效">
           <span id="audio-label">音</span>
         </button>
-        <button id="dpad-toggle-btn" class="hud-btn" type="button" title="顯示或隱藏手機方向鍵">
-          <span>鍵</span>
+        <button id="pause-btn" class="hud-btn exit-btn" type="button" title="暫停或退出返回首頁 (ESC)">
+          <span>退出</span>
         </button>
       </div>
     </header>
@@ -91,15 +94,48 @@
       </div>
     </aside>
 
-    <!-- 手機／平板方向按鈕（左下角）與互動大鈕（右下角） -->
+    <!-- 線索詩卷側欄 -->
+    <aside id="clues-drawer" class="hidden" aria-label="遺珍線索詩卷">
+      <div class="drawer-header">
+        <div class="drawer-title-group">
+          <span class="mini-seal">卷</span>
+          <h2>廣陵線索錄</h2>
+        </div>
+        <button id="close-clues-btn" class="drawer-close" type="button" aria-label="關閉線索">✕</button>
+      </div>
+      <p class="drawer-desc">古物隱於殘牆院落之間，依詩句線索仔細尋訪。</p>
+      <div id="clues-list" class="clues-list"></div>
+    </aside>
+
+    <!-- 暫停／退出選單 -->
+    <div id="pause-screen" class="hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <div class="pause-card">
+        <div class="seal-mark">駐足</div>
+        <h2 id="pause-title" class="pause-heading">暫停探索</h2>
+        <p class="pause-stats" id="pause-stats">已尋獲遺珍 0 / 7　｜　機關 0 / 4</p>
+        <div class="pause-actions">
+          <button id="resume-btn" class="seal-btn" type="button">繼續探索</button>
+          <button id="pause-restart-btn" class="seal-btn secondary" type="button">重新開始</button>
+          <button id="exit-title-btn" class="seal-btn secondary" type="button">返回首頁</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 手機／平板大尺寸方向鍵（左下角）與互動大鈕（右下角） -->
     <div id="mobile-controls" class="hidden" aria-label="觸控方向鍵">
       <div class="dpad">
-        <button class="dpad-btn up" data-dir="forward" type="button" aria-label="向前">前</button>
-        <button class="dpad-btn left" data-dir="left" type="button" aria-label="向左">左</button>
-        <button class="dpad-btn down" data-dir="backward" type="button" aria-label="向後">後</button>
-        <button class="dpad-btn right" data-dir="right" type="button" aria-label="向右">右</button>
+        <button class="dpad-btn up" data-dir="forward" type="button" aria-label="向前">▲</button>
+        <button class="dpad-btn left" data-dir="left" type="button" aria-label="向左">◀</button>
+        <button class="dpad-btn down" data-dir="backward" type="button" aria-label="向後">▼</button>
+        <button class="dpad-btn right" data-dir="right" type="button" aria-label="向右">▶</button>
       </div>
-      <button id="mobile-interact-btn" class="mobile-action hidden" type="button">互動</button>
+      <button id="mobile-interact-btn" class="mobile-action hidden" type="button">
+        <svg class="hold-ring" viewBox="0 0 100 100" aria-hidden="true">
+          <circle class="hold-ring-bg" cx="50" cy="50" r="46"></circle>
+          <circle id="hold-ring-fg" class="hold-ring-fg" cx="50" cy="50" r="46"></circle>
+        </svg>
+        <span id="mobile-interact-label">互動</span>
+      </button>
     </div>
 
     <!-- 結束畫面：蕪城之歌 -->
@@ -120,11 +156,11 @@
           </div>
           <div class="stat-box">
             <span class="stat-label">遺珍</span>
-            <strong id="stat-relics">0 / 5</strong>
+            <strong id="stat-relics">0 / 7</strong>
           </div>
           <div class="stat-box">
             <span class="stat-label">機關</span>
-            <strong id="stat-mechs">0 / 2</strong>
+            <strong id="stat-mechs">0 / 4</strong>
           </div>
         </div>
         <div class="ending-actions">
