@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>蕪城賦：殘陽黃埃 — 3D 第一人稱寫實探索</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas" aria-label="蕪城賦殘陽黃埃 3D 寫實世界"></canvas>
+    <div id="cinematic-vignette" aria-hidden="true"></div>
+
+    <!-- 載入中畫面 -->
+    <div id="loading-screen">
+      <div class="loading-inner">
+        <div class="seal-mark">廣陵</div>
+        <h2 class="loading-title">展卷載入中…</h2>
+        <div class="loading-bar"><div id="loading-fill"></div></div>
+        <p id="loading-status" class="loading-status">正在讀取 Blender 寫實古城模型與 PBR 貼圖</p>
+      </div>
+    </div>
+
+    <!-- 遊戲首頁 -->
+    <div id="title-screen" class="hidden">
+      <div class="title-inner">
+        <div class="seal-mark">南朝・鮑照</div>
+        <h1 class="main-title">蕪城賦</h1>
+        <p class="subtitle">殘陽黃埃・廣陵遺址第一人稱尋寶</p>
+        <div class="title-rule" aria-hidden="true"></div>
+        <p class="title-quote">「直視千里外，唯見起黃埃。」</p>
+        <button id="start-btn" class="seal-btn" type="button">開始遊戲</button>
+        <p class="controls-note">電腦：WASD 走動・滑鼠轉視角・E 互動　｜　手機／平板：左下方向鍵・右側滑動轉向</p>
+      </div>
+    </div>
+
+    <!-- 遊戲中 HUD -->
+    <header id="hud" class="hidden">
+      <div class="hud-left">
+        <div class="zone-card">
+          <span id="zone-seal" class="mini-seal">壹</span>
+          <div class="zone-meta">
+            <span id="zone-name" class="zone-name">漕渠南關</span>
+            <span id="zone-sub" class="zone-sub">00:00</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div id="objective-pill" class="objective-pill">沿殘陽大道前行，尋訪廣陵五遺珍</div>
+      </div>
+
+      <div class="hud-right">
+        <div class="relic-pill" title="已尋獲遺珍">
+          <span class="mini-seal small">珍</span>
+          <span id="relic-count">0 / 5</span>
+        </div>
+        <button id="audio-btn" class="hud-btn" type="button" title="開關音效">
+          <span id="audio-label">音</span>
+        </button>
+        <button id="dpad-toggle-btn" class="hud-btn" type="button" title="顯示或隱藏手機方向鍵">
+          <span>鍵</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 準心與互動提示 -->
+    <div id="reticle" class="hidden" aria-hidden="true"></div>
+    <div id="interact-prompt" class="hidden" role="button" tabindex="0">
+      <span class="key-badge">E</span>
+      <span id="interact-text">拾取</span>
+    </div>
+
+    <!-- 直書詩句浮現 -->
+    <aside id="poem-toast" aria-live="polite">
+      <div class="poem-toast-inner">
+        <div id="toast-seal" class="toast-seal">蕪城</div>
+        <div id="toast-title" class="toast-title"></div>
+        <p id="toast-quote" class="toast-quote"></p>
+      </div>
+    </aside>
+
+    <!-- 手機／平板方向按鈕（左下角）與互動大鈕（右下角） -->
+    <div id="mobile-controls" class="hidden" aria-label="觸控方向鍵">
+      <div class="dpad">
+        <button class="dpad-btn up" data-dir="forward" type="button" aria-label="向前">前</button>
+        <button class="dpad-btn left" data-dir="left" type="button" aria-label="向左">左</button>
+        <button class="dpad-btn down" data-dir="backward" type="button" aria-label="向後">後</button>
+        <button class="dpad-btn right" data-dir="right" type="button" aria-label="向右">右</button>
+      </div>
+      <button id="mobile-interact-btn" class="mobile-action hidden" type="button">互動</button>
+    </div>
+
+    <!-- 結束畫面：蕪城之歌 -->
+    <div id="ending-screen" class="hidden" role="dialog" aria-modal="true" aria-labelledby="ending-title">
+      <div class="ending-card">
+        <div class="seal-mark">悲歌終章</div>
+        <h2 id="ending-title" class="ending-heading">蕪城之歌</h2>
+        <div class="ending-poem">
+          <p>邊風急兮城上寒，</p>
+          <p>井逕滅兮丘隴殘。</p>
+          <p>千齡兮萬代，</p>
+          <p>共盡兮何言！</p>
+        </div>
+        <div class="ending-stats">
+          <div class="stat-box">
+            <span class="stat-label">耗時</span>
+            <strong id="stat-time">00:00</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">遺珍</span>
+            <strong id="stat-relics">0 / 5</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">機關</span>
+            <strong id="stat-mechs">0 / 2</strong>
+          </div>
+        </div>
+        <div class="ending-actions">
+          <button id="roam-btn" class="seal-btn secondary" type="button">自由漫步</button>
+          <button id="restart-btn" class="seal-btn" type="button">再遊廣陵</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/game.js"></script>
+</body>
+</html>
