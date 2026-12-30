@@ -201,4 +201,14 @@ export class SoundEngine {
   playLodestoneGate() { this.tone(108, 2.5, "sawtooth", 0.08, 0, 72); this.pluckGuqin(293.66, 2.2, "san", 0.16); }
   playActBell() { this.tone(293.66, 2.2, "sine", 0.09, 0); this.tone(440, 1.6, "triangle", 0.035, 0.03); }
   playGuqinString(step) { this.pluckGuqin([293.66, 261.63, 220.0, 146.83][Math.min(step, 3)], step >= 3 ? 3.5 : 2.1, "san", 0.18); }
+  playRewindHarmonic(actIndex) {
+    const chords = [
+      [293.66, 440.0, 587.33], // Act 1 sunlit dawn
+      [220.0, 293.66, 329.63], // Act 2 twilight ruins
+      [329.63, 440.0, 523.25], // Act 3 golden palace
+      [146.83, 220.0, 293.66]  // Act 4 moonlit song
+    ];
+    const notes = chords[actIndex] || chords[0];
+    notes.forEach((f, i) => setTimeout(() => this.pluckGuqin(f, 3.0, i === 0 ? "san" : "fan", 0.13), i * 240));
+  }
 }
