@@ -4,10 +4,10 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
-import { SoundEngine } from "./audio.js?v=5.0";
-import { PhysicsWorld } from "./physics.js?v=5.0";
-import { FULL_TEXT_VERSES, RELIC_CATALOG, NARRATION_ZONES } from "./textData.js?v=5.0";
-import { createPersonMesh, createBeautyMesh, createFishDragonLantern, createCarriageMesh, createHawkMesh, createTigerSilhouette, createTumbleweed, createPlaqueSprite } from "./npcs.js?v=5.0";
+import { SoundEngine } from "./audio.js?v=5.1";
+import { PhysicsWorld } from "./physics.js?v=5.1";
+import { FULL_TEXT_VERSES, RELIC_CATALOG, NARRATION_ZONES } from "./textData.js?v=5.1";
+import { createPersonMesh, createBeautyMesh, createFishDragonLantern, createCarriageMesh, createHawkMesh, createTigerSilhouette, createTumbleweed, createPlaqueSprite, createSteleProp, createFrostLampProp } from "./npcs.js?v=5.1";
 
 const sound = new SoundEngine();
 const physics = new PhysicsWorld();
@@ -29,7 +29,8 @@ const readingModal = $("reading-modal"), readSeal = $("read-seal"), readTitle = 
 const portalConfirmModal = $("portal-confirm-modal"), portalMissingList = $("portal-missing-list"), portalStayBtn = $("portal-stay-btn"), portalGoBtn = $("portal-go-btn");
 const reticle = $("reticle"), interactPrompt = $("interact-prompt"), interactText = $("interact-text");
 const mobileControls = $("mobile-controls"), mobileInteractBtn = $("mobile-interact-btn"), mobileInteractLabel = $("mobile-interact-label");
-const endingScreen = $("ending-screen"), statTime = $("stat-time"), statVerses = $("stat-verses"), statRelics = $("stat-relics"), roamBtn = $("roam-btn"), restartBtn = $("restart-btn");
+const endingScreen = $("ending-screen"), statTime = $("stat-time"), statVerses = $("stat-verses"), statRelics = $("stat-relics"), replayRewindBtn = $("replay-rewind-btn"), roamBtn = $("roam-btn"), restartBtn = $("restart-btn");
+const rewindVeil = $("rewind-veil"), rewindOverlay = $("rewind-overlay"), rewindEra = $("rewind-era"), rewindLine = $("rewind-line"), skipRewindBtn = $("skip-rewind-btn");
 
 // Three.js Renderer
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
@@ -116,7 +117,7 @@ const ACT_META_UI = [
 const RUNE_ORDER = ["rune_right", "rune_left", "rune_center"];
 
 const state = {
-  mode: "loading", // loading | title | playing | reading | portal_check | paused | ending
+  mode: "loading", // loading | title | playing | reading | portal_check | paused | cinematic_rewind | ending
   meta: null, actIndex: 0, elapsed: 0,
   pos: new THREE.Vector3(0, 1.72, 5.5), yaw: 0, pitch: -0.02, headBob: 0, stepBoost: 0,
   lanternOn: false, dpadVisible: false,
@@ -124,13 +125,15 @@ const state = {
   act1Cauldrons: 0, act1Done: false,
   runeSeq: [], act2GateOpen: false, act2GateProg: 0,
   act3Darkened: false, act3DarkProgress: 0,
-  act4GuqinStep: 0, pendingNextAct: null
+  act4LampLit: false, act4GuqinStep: 0, pendingNextAct: null,
+  rewindRunId: 0
 };
 
 let actInteractables = [], actPortcullis = null, portcullisBaseY = 0, actPortalMesh = null;
 let actBraziers = [], actDust = null, actLeaves = [], actAnimators = [], actRuneBeacon = null;
-let act3SplendorItems = [], act3Lights = [];
+let act3SplendorItems = [], act3Lights = [], actPlaques = [], actWaves = [];
 let handAnim = { reach: 0, holdTimer: 0, mode: "idle" };
+let rewindCam = { active: false, fromPos: new THREE.Vector3(), toPos: new THREE.Vector3(), lookFrom: new THREE.Vector3(), lookTo: new THREE.Vector3(), elapsed: 0, dur: 5.0 };
 
 // ============================================================================
 // Manual-Dismiss Reading Modal (Requires explicit Space/Enter/E/Click to close!)
@@ -262,8 +265,24 @@ portalGoBtn.addEventListener("click", () => {
 });
 
 // ============================================================================
-// Scene Props & Plaques
+// Scene Props, Delicate Plaques & Qin Acoustic Ripples
 // ============================================================================
+function registerPlaque(sp, maxDist = 26) {
+  actPlaques.push({ sp, maxDist });
+  return sp;
+}
+
+function spawnQinWave(x, y, z) {
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.28, 0.42, 40),
+    new THREE.MeshBasicMaterial({ color: "#ffe099", transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI * 0.5;
+  ring.position.set(x, y, z);
+  actGroup.add(ring);
+  actWaves.push({ mesh: ring, age: 0, maxAge: 2.2 });
+}
+
 function buildAntique(kind, colorHex, plaqueText) {
   const g = new THREE.Group();
   const m = new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.72, roughness: 0.25, emissive: colorHex, emissiveIntensity: 0.3 });
@@ -279,8 +298,8 @@ function buildAntique(kind, colorHex, plaqueText) {
   mesh.castShadow = true; g.add(mesh);
   const glint = new THREE.PointLight(colorHex, 1.4, 7.0, 1.8); glint.position.y = 0.25; g.add(glint);
   if (plaqueText) {
-    const sp = createPlaqueSprite(plaqueText, "rgba(22,14,10,0.88)", "#f0c878", "#fff5de");
-    sp.position.y = 1.15; g.add(sp);
+    const sp = registerPlaque(createPlaqueSprite(plaqueText, "#e2ba74", "#fbf0dc", "ink"), 24);
+    sp.position.y = 0.92; g.add(sp);
   }
   actGroup.add(g); return g;
 }
@@ -297,16 +316,16 @@ function addPortal(x, y, z, label, nextAct) {
   const ring = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.15, 12, 32), new THREE.MeshBasicMaterial({ color: "#ffd980", transparent: true, opacity: 0.82 }));
   ring.position.set(x, y + 2.4, z); actGroup.add(ring);
   const glow = new THREE.PointLight("#ffcb6b", 4.0, 18, 1.5); glow.position.set(x, y + 2.4, z); actGroup.add(glow);
-  const sp = createPlaqueSprite(label, "rgba(140,34,32,0.92)", "#ffe2b0", "#fff7e6");
-  sp.position.set(x, y + 4.9, z); sp.scale.set(3.6, 0.9, 1); actGroup.add(sp);
+  const sp = registerPlaque(createPlaqueSprite(label, "#f2cf8c", "#fff7e6", "seal"), 46);
+  sp.position.set(x, y + 4.75, z); sp.scale.set(2.35, 0.48, 1); actGroup.add(sp);
   actPortalMesh = ring;
   actInteractables.push({ id: "portal_next", kind: "portal", label, nextAct, pos: new THREE.Vector3(x, y, z), radius: 4.4, mesh: ring, baseY: y + 2.4, done: false });
 }
 
 function updatePillarOrderHUD() {
-  if (state.actIndex !== 1 || state.act2GateOpen) {
+  if (state.actIndex !== 1 || state.act2GateOpen || state.mode === "cinematic_rewind") {
     pillarOrderBar.classList.add("hidden");
-    if (actRuneBeacon) actRuneBeacon.visible = false;
+    if (actRuneBeacon) { actRuneBeacon.userData.forceHidden = true; actRuneBeacon.visible = false; }
     return;
   }
   pillarOrderBar.classList.remove("hidden");
@@ -317,7 +336,8 @@ function updatePillarOrderHUD() {
   });
   if (actRuneBeacon) {
     const targetX = step === 0 ? 4.4 : step === 1 ? -4.4 : 0.0;
-    actRuneBeacon.position.set(targetX, 3.6, -46.5);
+    actRuneBeacon.position.set(targetX, 3.45, -46.5);
+    actRuneBeacon.userData.forceHidden = false;
     actRuneBeacon.visible = true;
   }
 }
@@ -333,14 +353,14 @@ function triggerAct3Blackout() {
   lanternBtn.classList.add("active");
 
   // Switch sky immediately to eerie haunted dark dusk & plunge ambient lighting!
-  texLoader.load("assets/sky_act4_moon.jpg?v=5.0", (t) => {
+  texLoader.load("assets/sky_act4_moon.jpg?v=5.1", (t) => {
     t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
     scene.background = t;
     if (pmrem) try { scene.environment = pmrem.fromEquirectangular(t).texture; } catch {}
   });
 
   // Extinguish warm palace lanterns, fish-dragon plays & dancing court beauties!
-  for (const item of act3SplendorItems) item.visible = false;
+  for (const item of act3SplendorItems) { item.visible = false; if (item.userData) item.userData.forceHidden = true; }
   for (const l of act3Lights) l.intensity = 0.0;
   for (const b of actBraziers) { b.lit = false; b.flame.visible = false; b.light.intensity = 0; }
 
@@ -359,14 +379,15 @@ function triggerAct3Blackout() {
 function clearAct() {
   while (actGroup.children.length) actGroup.remove(actGroup.children[0]);
   actInteractables = []; actBraziers = []; actLeaves = []; actAnimators = [];
-  act3SplendorItems = []; act3Lights = [];
+  act3SplendorItems = []; act3Lights = []; actPlaques = []; actWaves = [];
   actPortcullis = null; actPortalMesh = null; actDust = null; actRuneBeacon = null;
 }
 
-async function loadAct(idx, showTrans = true) {
+async function loadAct(idx, showTrans = true, opts = {}) {
+  const rewindMode = Boolean(opts.rewindMode);
   const sMeta = state.meta.scenes[idx];
   state.actIndex = idx;
-  if (showTrans) {
+  if (showTrans && !rewindMode) {
     const ui = ACT_META_UI[idx];
     transAct.textContent = ui.seal; transTitle.textContent = ui.title; transQuote.textContent = ui.quote;
     actTransition.classList.remove("hidden");
@@ -381,7 +402,7 @@ async function loadAct(idx, showTrans = true) {
   renderer.toneMappingExposure = sMeta.exposure;
 
   await new Promise((res) => {
-    texLoader.load(`${sMeta.sky}?v=5.0`, (t) => {
+    texLoader.load(`${sMeta.sky}?v=5.1`, (t) => {
       try {
         t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
         scene.background = t;
@@ -392,7 +413,7 @@ async function loadAct(idx, showTrans = true) {
   });
 
   await new Promise((res, rej) => {
-    gltfLoader.load(`${sMeta.glb}?v=5.0`, (gltf) => {
+    gltfLoader.load(`${sMeta.glb}?v=5.1`, (gltf) => {
       gltf.scene.traverse((o) => {
         if (o.isMesh) {
           o.castShadow = !["CleanStone", "RuinedGround", "SnowGround", "PoplarLeaf", "WillowLeaf", "JadeLeaf", "CanalWater", "JadeWater", "DistantMountain"].includes(o.name);
@@ -431,10 +452,13 @@ async function loadAct(idx, showTrans = true) {
       { pos: [4.6, 1.48, -46], name: "東北・迎賓金鼎" }
     ];
     cauldrons.forEach((c, i) => {
-      const bIdx = addFlame(c.pos[0], c.pos[1], c.pos[2], false);
-      const plaque = createPlaqueSprite(`【待點燃】${c.name}`, "rgba(140,34,32,0.9)", "#ffd885", "#fff5de");
-      plaque.position.set(c.pos[0], 2.85, c.pos[2]); actGroup.add(plaque);
-      actInteractables.push({ id: `cauldron_${i}`, kind: "cauldron", label: `點燃 ${c.name}`, bIndex: bIdx, plaque, pos: new THREE.Vector3(c.pos[0], 1, c.pos[2]), radius: 4.2, done: false });
+      const litNow = rewindMode || state.act1Done;
+      const bIdx = addFlame(c.pos[0], c.pos[1], c.pos[2], litNow);
+      const plaque = registerPlaque(createPlaqueSprite(`待點燃・${c.name}`, "#e6ba70", "#fff4de", "seal"), 24);
+      plaque.position.set(c.pos[0], 2.55, c.pos[2]);
+      if (litNow) { plaque.userData.forceHidden = true; plaque.visible = false; }
+      actGroup.add(plaque);
+      actInteractables.push({ id: `cauldron_${i}`, kind: "cauldron", label: `點燃 ${c.name}`, bIndex: bIdx, plaque, pos: new THREE.Vector3(c.pos[0], 1, c.pos[2]), radius: 4.2, done: litNow });
     });
 
     // Citizens, Guards & Carriage
@@ -449,21 +473,21 @@ async function loadAct(idx, showTrans = true) {
     actAnimators.push((t) => { cart.position.z = -30 - ((t * 2.0) % 20); cart.userData.wheels.forEach((w) => (w.rotation.x = -t * 3.8)); });
 
     const merch = createPersonMesh({ robe: "#7a5330", sash: "#d9b066" }); merch.position.set(-8.2, 0, -34); merch.rotation.y = Math.PI * 0.5; actGroup.add(merch);
-    const mp = createPlaqueSprite("【人物】廣陵鹽商", "rgba(22,14,10,0.88)", "#e0b46b"); mp.position.set(-8.2, 2.55, -34); actGroup.add(mp);
+    const mp = registerPlaque(createPlaqueSprite("廣陵鹽商", "#e0b46b", "#fbf0dc", "ink"), 22); mp.position.set(-8.2, 2.38, -34); actGroup.add(mp);
     actInteractables.push({ id: "npc_merch", kind: "npc", label: "與「廣陵鹽商」對話", seal: "商", title: "廣陵鹽商", quote: "「孳貨鹽田，鏟利銅山。才力雄富，士馬精妍。」", extra: "鹽商指著兩側笑道：左側即為鹽田，右側金色高亭內則是銅山熔爐，客官別忘了四座對稱迎賓金鼎！", verseId: "v06", pos: merch.position.clone(), radius: 4.2, done: false });
 
-    const r1 = buildAntique("crystal", "#d4ecf2", "【遺珍】鹽田晶魄"); r1.position.set(-12.8, 1.15, -34);
+    const r1 = buildAntique("crystal", "#d4ecf2", "遺珍・鹽田晶魄"); r1.position.set(-12.8, 1.15, -34);
     actInteractables.push({ id: "salt_jade", kind: "relic", label: "拾取 鹽田晶魄", color: "#d4ecf2", verseId: "v06", pos: r1.position.clone(), radius: 4.2, mesh: r1, baseY: 1.15, done: state.relics.has("salt_jade") });
-    if (state.relics.has("salt_jade")) r1.visible = false;
-    const r2 = buildAntique("coin", "#f0a94f", "【遺珍】銅山赤金"); r2.position.set(12.8, 2.25, -34);
+    if (state.relics.has("salt_jade") || rewindMode) r1.visible = false;
+    const r2 = buildAntique("coin", "#f0a94f", "遺珍・銅山赤金"); r2.position.set(12.8, 2.25, -34);
     actInteractables.push({ id: "copper_gold", kind: "relic", label: "拾取 銅山赤金", color: "#f0a94f", verseId: "v07", pos: r2.position.clone(), radius: 4.4, mesh: r2, baseY: 2.25, done: state.relics.has("copper_gold") });
-    if (state.relics.has("copper_gold")) r2.visible = false;
-    if (state.act1Done) addPortal(0, 0, -56.5, "步入五百年後 → 第二幕", 1);
+    if (state.relics.has("copper_gold") || rewindMode) r2.visible = false;
+    if (state.act1Done && !rewindMode) addPortal(0, 0, -56.5, "步入五百年後 → 第二幕", 1);
   } else if (idx === 1) {
-    // 第二幕：當下蕪城 + 超清楚【①右 ➔ ②左 ➔ ③中】石柱標牌與指引光球
+    // 第二幕：當下蕪城 + 精緻【①右 ➔ ②左 ➔ ③中】石柱標牌與指引光標
     [[-3.8, -6], [3.8, -6], [-3.8, -22], [3.8, -22], [-3.8, -41], [3.8, -41]].forEach(([x, z]) => addFlame(x, 1.54, z, true));
     const elder = createPersonMesh({ robe: "#4a443c", sash: "#7a7060", hat: null, hair: "#d4cfc7" }); elder.position.set(4.6, 0, -10); elder.rotation.y = -Math.PI * 0.45; actGroup.add(elder);
-    const ep = createPlaqueSprite("【人物】廣陵遺老", "rgba(22,14,10,0.88)", "#e0b46b"); ep.position.set(4.6, 2.55, -10); actGroup.add(ep);
+    const ep = registerPlaque(createPlaqueSprite("廣陵遺老", "#e0b46b", "#fbf0dc", "ink"), 22); ep.position.set(4.6, 2.38, -10); actGroup.add(ep);
     actInteractables.push({ id: "npc_elder", kind: "npc", label: "與「廣陵遺老」對話", seal: "老", title: "廣陵遺老", quote: "「壇羅虺蜮，階鬥麏鼯。出入三代，五百餘載，竟瓜剖而豆分。」", extra: "遺老嘆道：欲開前方磁石鐵關，須先於左側殘牆後取得「磁石殘片」，再依【①右 ➔ ②左 ➔ ③中】順序引動三座石柱。", verseId: "v14", pos: elder.position.clone(), radius: 4.2, done: false });
 
     for (let i = 0; i < 2; i++) {
@@ -476,33 +500,36 @@ async function loadAct(idx, showTrans = true) {
       actAnimators.push((t) => { const x = ((t * (2.6 + i * 0.7) + i * 16) % 32) - 16; tw.position.set(x, 0.34 + Math.abs(Math.sin(t * 4 + i)) * 0.25, -18 - i * 16); tw.rotation.z = -t * 4.5; });
     }
 
-    const r1 = buildAntique("coin", "#d4a652", "【遺珍】戰場虎符"); r1.position.set(12.2, 1.32, -26);
+    const r1 = buildAntique("coin", "#d4a652", "遺珍・戰場虎符"); r1.position.set(12.2, 1.32, -26);
     actInteractables.push({ id: "tiger_tally", kind: "relic", label: "拾取 戰場虎符", color: "#d4a652", verseId: "v17", pos: r1.position.clone(), radius: 4.4, mesh: r1, baseY: 1.32, done: state.relics.has("tiger_tally") });
-    if (state.relics.has("tiger_tally")) r1.visible = false;
-    const r2 = buildAntique("crystal", "#55c8e0", "【遺珍】磁石殘片"); r2.position.set(-13.2, 1.25, -38);
+    if (state.relics.has("tiger_tally") || rewindMode) r1.visible = false;
+    const r2 = buildAntique("crystal", "#55c8e0", "遺珍・磁石殘片"); r2.position.set(-13.2, 1.25, -38);
     actInteractables.push({ id: "magnet_shard", kind: "relic", label: "拾取 磁石殘片", color: "#55c8e0", verseId: "v21", pos: r2.position.clone(), radius: 4.4, mesh: r2, baseY: 1.25, done: state.relics.has("magnet_shard") });
-    if (state.relics.has("magnet_shard")) r2.visible = false;
+    if (state.relics.has("magnet_shard") || rewindMode) r2.visible = false;
 
-    const spStele = createPlaqueSprite("【石碑】廣陵殘碑", "rgba(22,14,10,0.88)", "#e0b46b"); spStele.position.set(-11.0, 3.2, -28); actGroup.add(spStele);
+    const spStele = registerPlaque(createPlaqueSprite("廣陵殘碑", "#e0b46b", "#fbf0dc", "ink"), 22); spStele.position.set(-11.0, 3.0, -28); actGroup.add(spStele);
     actInteractables.push({ id: "clue_stele", kind: "clue", label: "閱讀 廣陵殘碑", seal: "碑", title: "廣陵殘碑", quote: "「崩榛塞路，崢嶸古馗。」", extra: "碑陰刻有磁石門解法：先【① 右石柱】 ➔ 次【② 左石柱】 ➔ 終【③ 中石柱】。", verseId: "v18", pos: new THREE.Vector3(-11.0, 1.2, -28), radius: 4.2, done: false });
 
-    // Crystal-Clear 3 Obelisks with explicit numbered plaques + moving beacon!
     [
-      { id: "rune_right", x: 4.4, label: "引動 ① 右石柱", plaque: "① 右石柱（先點）" },
-      { id: "rune_left", x: -4.4, label: "引動 ② 左石柱", plaque: "② 左石柱（次點）" },
-      { id: "rune_center", x: 0.0, label: "引動 ③ 中石柱", plaque: "③ 中石柱（末點）" }
+      { id: "rune_right", x: 4.4, label: "引動 ① 右石柱", plaque: "① 右石柱・先點" },
+      { id: "rune_left", x: -4.4, label: "引動 ② 左石柱", plaque: "② 左石柱・次點" },
+      { id: "rune_center", x: 0.0, label: "引動 ③ 中石柱", plaque: "③ 中石柱・末點" }
     ].forEach((ob) => {
       const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), new THREE.MeshStandardMaterial({ color: "#3d6a78", emissive: "#1c4a59", emissiveIntensity: 0.6, metalness: 0.7, roughness: 0.25 }));
       orb.position.set(ob.x, 2.85, -46.5); actGroup.add(orb);
-      const pl = createPlaqueSprite(ob.plaque, "rgba(14,26,34,0.92)", "#7ee4ff", "#e8fbff");
-      pl.position.set(ob.x, 4.3, -46.5); pl.scale.set(3.2, 0.8, 1); actGroup.add(pl);
+      const pl = registerPlaque(createPlaqueSprite(ob.plaque, "#8adcf2", "#e8fbff", "jade"), 34);
+      pl.position.set(ob.x, 4.05, -46.5); pl.scale.set(1.95, 0.40, 1); actGroup.add(pl);
       actInteractables.push({ id: ob.id, kind: "rune", label: ob.label, pos: new THREE.Vector3(ob.x, 1.2, -46.5), radius: 3.8, mesh: orb, baseY: 2.85, done: false });
     });
-    actRuneBeacon = createPlaqueSprite("▼ 請點燃此柱", "rgba(175,38,34,0.95)", "#ffe8b0", "#fff8e6");
-    actRuneBeacon.scale.set(3.0, 0.75, 1); actGroup.add(actRuneBeacon);
+    actRuneBeacon = registerPlaque(createPlaqueSprite("▼ 請點燃此柱", "#f2cf8c", "#fff7e6", "seal"), 40);
+    actRuneBeacon.scale.set(1.75, 0.36, 1); actGroup.add(actRuneBeacon);
     updatePillarOrderHUD();
 
-    if (state.act2GateOpen) { physics.disableTag("gate_portcullis"); if (actPortcullis) actPortcullis.position.y = portcullisBaseY + 6.4; addPortal(0, 0, -56.5, "步入宮苑 → 第三幕", 2); }
+    if (state.act2GateOpen || rewindMode) {
+      physics.disableTag("gate_portcullis");
+      if (actPortcullis) actPortcullis.position.y = portcullisBaseY + 6.4;
+      if (!rewindMode) addPortal(0, 0, -56.5, "步入宮苑 → 第三幕", 2);
+    }
   } else if (idx === 2) {
     // 第三幕：先呈現「藻扃黼帳・歌堂舞閣・璇淵碧樹・弋林釣渚・魚龍爵馬・東都妙姬・南國麗人」金碧盛景！
     addFlame(-5.2, 1.48, -8.0, true); addFlame(5.2, 1.48, -8.0, true);
@@ -510,7 +537,6 @@ async function loadAct(idx, showTrans = true) {
     const palaceLight2 = new THREE.PointLight("#70f0d6", 4.5, 22, 1.4); palaceLight2.position.set(0, 2.6, -22); actGroup.add(palaceLight2); act3Lights.push(palaceLight2);
     const palaceLight3 = new THREE.PointLight("#ffbe66", 5.5, 22, 1.4); palaceLight3.position.set(12.5, 4.0, -24); actGroup.add(palaceLight3); act3Lights.push(palaceLight3);
 
-    // Floating Fish-Dragon Lanterns (魚龍爵馬之玩)
     for (let i = 0; i < 3; i++) {
       const fd = createFishDragonLantern();
       fd.position.set(10.5 + (i - 1) * 1.8, 2.2 + (i % 2) * 0.6, -8.5);
@@ -518,11 +544,10 @@ async function loadAct(idx, showTrans = true) {
       actAnimators.push((t) => { fd.position.y = 2.2 + Math.sin(t * 2.2 + i * 2) * 0.35; fd.rotation.y = t * 0.9 + i; });
     }
 
-    // 東都妙姬（白絹紈質、玉貌絳脣，於左側紅帷歌堂起舞！）
     const beauty1 = createBeautyMesh({ silkColor: "#faf4e6", accentColor: "#bf3434", sashColor: "#e6b85c" });
     beauty1.position.set(-12.2, 0.72, -19.5); beauty1.rotation.y = Math.PI * 0.42;
     actGroup.add(beauty1); act3SplendorItems.push(beauty1);
-    const bp1 = createPlaqueSprite("【人物】東都妙姬", "rgba(130,30,36,0.9)", "#ffdca0"); bp1.position.set(-12.2, 3.3, -19.5); actGroup.add(bp1); act3SplendorItems.push(bp1);
+    const bp1 = registerPlaque(createPlaqueSprite("東都妙姬", "#f0c878", "#fff5e0", "seal"), 24); bp1.position.set(-12.2, 3.1, -19.5); actGroup.add(bp1); act3SplendorItems.push(bp1);
     actAnimators.push((t) => {
       beauty1.userData.leftArm.rotation.z = Math.sin(t * 2.1) * 0.55 + 0.85;
       beauty1.userData.rightArm.rotation.z = -Math.sin(t * 2.1) * 0.55 - 0.85;
@@ -530,65 +555,90 @@ async function loadAct(idx, showTrans = true) {
     });
     actInteractables.push({ id: "npc_beauty1", kind: "npc", label: "聆聽 東都妙姬", seal: "姬", title: "東都妙姬（歌堂舞閣）", quote: "「東都妙姬，南國麗人，蕙心紈質，玉貌絳脣。」", extra: "白絹廣袖在金紅黼帳間翩躚起舞，吳蔡齊秦之聲繞梁不絕——然而再往北行至孤塚，萬千繁華皆將化為灰燼。", verseId: "v27", pos: beauty1.position.clone(), radius: 4.5, done: false });
 
-    // 南國麗人（青碧羅裙、玉貌絳脣，於璇淵碧樹與釣渚之館側！）
     const beauty2 = createBeautyMesh({ silkColor: "#eff6f2", accentColor: "#2d7a74", sashColor: "#e8c474" });
     beauty2.position.set(11.6, 0.72, -23.5); beauty2.rotation.y = -Math.PI * 0.45;
     actGroup.add(beauty2); act3SplendorItems.push(beauty2);
-    const bp2 = createPlaqueSprite("【人物】南國麗人", "rgba(24,78,76,0.9)", "#ffdca0"); bp2.position.set(11.6, 3.3, -23.5); actGroup.add(bp2); act3SplendorItems.push(bp2);
+    const bp2 = registerPlaque(createPlaqueSprite("南國麗人", "#98e2d8", "#f0fffd", "jade"), 24); bp2.position.set(11.6, 3.1, -23.5); actGroup.add(bp2); act3SplendorItems.push(bp2);
     actAnimators.push((t) => {
       beauty2.userData.leftArm.rotation.z = Math.cos(t * 1.9) * 0.45 + 0.72;
       beauty2.userData.rightArm.rotation.z = -Math.cos(t * 1.9) * 0.45 - 0.72;
     });
     actInteractables.push({ id: "npc_beauty2", kind: "npc", label: "聆聽 南國麗人", seal: "麗", title: "南國麗人（釣渚之館）", quote: "「豈憶同輿之愉樂，離宮之苦辛哉？」", extra: "她輕望璇淵碧水，柔聲嘆道：若向前走至北方幽石孤塚，這場盛世大夢便將『薰歇燼滅，光沉響絕』。", verseId: "v28", pos: beauty2.position.clone(), radius: 4.5, done: false });
 
-    const r1 = buildAntique("pin", "#f0dca0", "【遺珍】殘玉步搖"); r1.position.set(-10.5, 1.25, -22.5);
+    const r1 = buildAntique("pin", "#f0dca0", "遺珍・殘玉步搖"); r1.position.set(-10.5, 1.25, -22.5);
     actInteractables.push({ id: "step_jade", kind: "relic", label: "拾取 殘玉步搖", color: "#f0dca0", verseId: "v24", pos: r1.position.clone(), radius: 4.2, mesh: r1, baseY: 1.25, done: state.relics.has("step_jade") });
-    if (state.relics.has("step_jade")) r1.visible = false;
-    const r2 = buildAntique("box", "#e0a952", "【遺珍】魚龍玉佩"); r2.position.set(13.2, 1.25, -26.5);
+    if (state.relics.has("step_jade") || rewindMode) r1.visible = false;
+    const r2 = buildAntique("box", "#e0a952", "遺珍・魚龍玉佩"); r2.position.set(13.2, 1.25, -26.5);
     actInteractables.push({ id: "fish_jade", kind: "relic", label: "拾取 魚龍玉佩", color: "#e0a952", verseId: "v26", pos: r2.position.clone(), radius: 4.2, mesh: r2, baseY: 1.25, done: state.relics.has("fish_jade") });
-    if (state.relics.has("fish_jade")) r2.visible = false;
+    if (state.relics.has("fish_jade") || rewindMode) r2.visible = false;
 
-    const pin = buildAntique("pin", "#ffe2a0", "【遺珍】妙姬玉簪"); pin.position.set(0, 1.35, -45.0); pin.visible = state.act3Darkened && !state.relics.has("hairpin");
+    const pin = buildAntique("pin", "#ffe2a0", "遺珍・妙姬玉簪"); pin.position.set(0, 1.35, -45.0); pin.visible = !rewindMode && state.act3Darkened && !state.relics.has("hairpin");
     actInteractables.push({ id: "hairpin", kind: "relic", label: "拾取 妙姬玉簪", color: "#ffe2a0", verseId: "v30", pos: pin.position.clone(), radius: 4.5, mesh: pin, baseY: 1.35, done: state.relics.has("hairpin"), hidden: !state.act3Darkened });
-    const tombPlaque = createPlaqueSprite("【幽石孤塚】走向此處見證「薰歇燼滅」", "rgba(24,20,26,0.92)", "#e0b46b", "#fff3dc");
-    tombPlaque.position.set(0, 3.6, -45.0); tombPlaque.scale.set(4.6, 0.9, 1); actGroup.add(tombPlaque); act3SplendorItems.push(tombPlaque);
-    if (state.act3Darkened) {
-      for (const item of act3SplendorItems) item.visible = false;
+    const tombPlaque = registerPlaque(createPlaqueSprite("幽石孤塚・行近見證薰歇燼滅", "#e0b46b", "#fbf0dc", "ink"), 34);
+    tombPlaque.position.set(0, 3.25, -45.0); tombPlaque.scale.set(2.35, 0.46, 1); actGroup.add(tombPlaque); act3SplendorItems.push(tombPlaque);
+    if (state.act3Darkened && !rewindMode) {
+      for (const item of act3SplendorItems) { item.visible = false; if (item.userData) item.userData.forceHidden = true; }
       for (const l of act3Lights) l.intensity = 0;
       addPortal(0, 0, -54.0, "前往第四幕・蕪城之歌", 3);
     }
   } else if (idx === 3) {
-    // 第四幕：22 級實體石階 + 參軍鮑照 + 斷弦古琴
+    // 第四幕：山腳丘隴殘碑 + 中段平臺中臺寒燈／鮑照題壁 + 登頂參軍鮑照／憑欄遠眺／孤城殘笛／斷弦古琴
     addFlame(-4.6, 7.0, -45.0, true); addFlame(4.6, 7.0, -45.0, true);
-    const poet = createPersonMesh({ robe: "#2a3447", sash: "#c9b386", hat: "#1b202b" }); poet.position.set(-2.4, 5.46, -45.0); poet.rotation.y = Math.PI * 0.15; actGroup.add(poet);
-    const pp = createPlaqueSprite("【人物】參軍鮑照", "rgba(20,26,38,0.92)", "#b8d2f2"); pp.position.set(-2.4, 8.0, -45.0); actGroup.add(pp);
-    actInteractables.push({ id: "npc_baozhao", kind: "npc", label: "拜見 參軍鮑照", seal: "鮑", title: "南朝宋參軍・鮑照", quote: "「抽琴命操，為蕪城之歌。」", extra: "鮑照臨風立於孤臺之上，請您撫奏身旁古琴四弦，奏完這曲千古哀歌。", verseId: "v31", pos: poet.position.clone(), radius: 4.4, done: false });
 
-    const r1 = buildAntique("box", "#d4c39b", "【遺珍】鮑照題壁"); r1.position.set(-4.6, 3.25, -24.5);
+    const stele = createSteleProp(); stele.position.set(6.2, 0, -7.8); stele.rotation.y = -0.45; actGroup.add(stele);
+    const spFoot = registerPlaque(createPlaqueSprite("丘隴殘碑", "#b8cde4", "#eef5fc", "ink"), 22);
+    spFoot.position.set(6.2, 2.75, -7.8); actGroup.add(spFoot);
+    actInteractables.push({ id: "act4_stele", kind: "clue", label: "細讀 丘隴殘碑", seal: "碑", title: "丘隴殘碑", quote: "「井逕滅兮丘隴殘。」", extra: "階前荒塚纍纍，昔日井陌通衢皆為寒草覆沒。請沿中央二十二級石階步步登臨寒月孤臺。", verseId: "v31", pos: new THREE.Vector3(6.2, 0.8, -7.8), radius: 4.2, done: false });
+
+    const lamp = createFrostLampProp(); lamp.position.set(4.6, 2.7, -24.5); actGroup.add(lamp);
+    const lampFlameIdx = addFlame(4.6, 3.85, -24.5, state.act4LampLit || rewindMode);
+    const lampPlaque = registerPlaque(createPlaqueSprite("中臺寒燈", "#e6ba70", "#fff4de", "seal"), 24);
+    lampPlaque.position.set(4.6, 4.55, -24.5);
+    if (state.act4LampLit || rewindMode) { lampPlaque.userData.forceHidden = true; lampPlaque.visible = false; }
+    actGroup.add(lampPlaque);
+    actInteractables.push({ id: "act4_lamp", kind: "act4_lamp", label: "點燃 中臺寒燈", bIndex: lampFlameIdx, plaque: lampPlaque, pos: new THREE.Vector3(4.6, 2.7, -24.5), radius: 4.2, done: state.act4LampLit });
+
+    const poet = createPersonMesh({ robe: "#2a3447", sash: "#c9b386", hat: "#1b202b", sleeves: true }); poet.position.set(-2.4, 5.46, -45.0); poet.rotation.y = Math.PI * 0.15; actGroup.add(poet);
+    actAnimators.push((t) => {
+      poet.userData.leftArm.rotation.z = 0.08 + Math.sin(t * 1.4) * 0.06;
+      poet.userData.rightArm.rotation.z = -0.08 - Math.cos(t * 1.3) * 0.06;
+    });
+    const pp = registerPlaque(createPlaqueSprite("參軍鮑照", "#b8d2f2", "#eef5ff", "ink"), 26); pp.position.set(-2.4, 7.8, -45.0); actGroup.add(pp);
+    actInteractables.push({ id: "npc_baozhao", kind: "npc", label: "拜見 參軍鮑照", seal: "鮑", title: "南朝宋參軍・鮑照", quote: "「抽琴命操，為蕪城之歌。」", extra: "鮑照臨風立於孤臺之上，望著白雪蒼茫的廣陵舊址，邀您先憑欄遠眺，再親撫身旁古琴四弦，奏畢千古哀歌。", verseId: "v31", pos: poet.position.clone(), radius: 4.4, done: false });
+
+    const overlookGlow = new THREE.PointLight("#a8d0f5", 1.8, 9.0, 1.8); overlookGlow.position.set(7.8, 6.4, -46.5); actGroup.add(overlookGlow);
+    const op = registerPlaque(createPlaqueSprite("登高憑欄・俯瞰廣陵", "#b8d2f2", "#eef5ff", "jade"), 24);
+    op.position.set(7.8, 7.35, -46.5); op.scale.set(2.05, 0.42, 1); actGroup.add(op);
+    actInteractables.push({ id: "act4_overlook", kind: "clue", label: "登高憑欄 遠眺廣陵", seal: "眺", title: "登高憑欄・俯仰古今", quote: "「直視千里外，唯見起黃埃。凝思寂聽，心傷已摧。」", extra: "自孤臺極目北望，朔風吹雪、百里荒蕪；誰能想見五百年前此處曾是「車掛轊、人駕肩」的江淮第一都會？", verseId: "v23", pos: new THREE.Vector3(7.8, 5.46, -46.5), radius: 4.2, done: false });
+
+    const r1 = buildAntique("box", "#d4c39b", "遺珍・鮑照題壁"); r1.position.set(-4.6, 3.25, -24.5);
     actInteractables.push({ id: "poet_scroll", kind: "relic", label: "拾取 鮑照題壁", color: "#d4c39b", verseId: "v23", pos: r1.position.clone(), radius: 4.4, mesh: r1, baseY: 3.25, done: state.relics.has("poet_scroll") });
-    if (state.relics.has("poet_scroll")) r1.visible = false;
-    const r2 = buildAntique("flute", "#c9dce8", "【遺珍】孤城殘笛"); r2.position.set(-8.6, 6.0, -45.0);
+    if (state.relics.has("poet_scroll") || rewindMode) r1.visible = false;
+    const r2 = buildAntique("flute", "#c9dce8", "遺珍・孤城殘笛"); r2.position.set(-8.6, 6.0, -45.0);
     actInteractables.push({ id: "flute", kind: "relic", label: "拾取 孤城殘笛", color: "#c9dce8", verseId: "v32", pos: r2.position.clone(), radius: 4.4, mesh: r2, baseY: 6.0, done: state.relics.has("flute") });
-    if (state.relics.has("flute")) r2.visible = false;
+    if (state.relics.has("flute") || rewindMode) r2.visible = false;
 
-    const qin = buildAntique("box", "#e0b46b", "【終章】斷弦古琴"); qin.position.set(0, 6.68, -45.5); qin.scale.set(0.8, 0.55, 0.8);
+    const qin = buildAntique("box", "#e0b46b", "終章・斷弦古琴"); qin.position.set(0, 6.68, -45.5); qin.scale.set(0.8, 0.55, 0.8);
+    if (rewindMode) qin.visible = true;
     actInteractables.push({ id: "guqin", kind: "guqin", label: `撫奏 斷弦古琴 (${Math.min(4, state.act4GuqinStep+1)}/4)`, color: "#e0b46b", pos: new THREE.Vector3(0, 5.4, -45.5), radius: 4.5, mesh: qin, baseY: 6.68, done: state.act4GuqinStep >= 4 });
   }
 
   state.pos.set(sMeta.spawn[0], sMeta.spawn[1] + 1.72, sMeta.spawn[2]);
   state.yaw = sMeta.spawnYaw || 0; state.pitch = -0.02; physics.footY = sMeta.spawn[1];
-  state.lanternOn = Boolean(sMeta.lanternAuto); lanternBtn.classList.toggle("active", state.lanternOn);
+  state.lanternOn = rewindMode ? false : Boolean(sMeta.lanternAuto);
+  lanternBtn.classList.toggle("active", state.lanternOn);
   actSeal.textContent = ACT_META_UI[idx].seal; actName.textContent = ACT_META_UI[idx].label;
-  sound.setActAmbience(idx); refreshDrawers(); updateObjective(); updatePillarOrderHUD();
+  sound.setActAmbience(idx);
+  if (!rewindMode) { refreshDrawers(); updateObjective(); updatePillarOrderHUD(); }
 
-  if (showTrans) { sound.playActBell(); await new Promise((r) => setTimeout(r, 950)); actTransition.classList.add("hidden"); }
+  if (showTrans && !rewindMode) { sound.playActBell(); await new Promise((r) => setTimeout(r, 950)); actTransition.classList.add("hidden"); }
 }
 
 function updateObjective() {
   if (state.actIndex === 0) objectiveText.textContent = state.act1Done ? "四鼎齊明！前往北門金色光環 → 第二幕" : `過石橋點燃四座對稱迎賓金鼎（${state.act1Cauldrons}/4）並尋左右兩處遺珍`;
   else if (state.actIndex === 1) objectiveText.textContent = state.act2GateOpen ? "鐵閘已開！穿過磁石城門 → 第三幕" : (state.relics.has("magnet_shard") ? "依上方【①右 ➔ ②左 ➔ ③中】順序點亮三座石柱" : "先與遺老對話，再繞至左側殘牆後拾取「磁石殘片」");
   else if (state.actIndex === 2) objectiveText.textContent = state.act3Darkened ? "拾取孤塚上的「妙姬玉簪」，前往北門 → 第四幕" : "欣賞歌堂舞閣、璇淵碧樹與兩位麗人，最後向北行至幽石孤塚";
-  else objectiveText.textContent = state.act4GuqinStep < 4 ? `沿中央石階登頂拜見鮑照，連撫古琴四弦（${state.act4GuqinStep}/4）` : "四幕全篇已覽，自由漫步寒月孤臺";
+  else objectiveText.textContent = state.act4GuqinStep < 4 ? `讀殘碑、燃中臺寒燈，登頂拜見鮑照並連撫古琴四弦（${state.act4GuqinStep}/4）` : "四幕全篇已覽，自由漫步廣陵古今";
 }
 
 function findNearest() {
@@ -617,7 +667,7 @@ function tryInteract() {
   if (it.kind === "cauldron") {
     it.done = true;
     const b = actBraziers[it.bIndex]; if (b) { b.lit = true; b.flame.visible = true; b.light.intensity = 5.4; }
-    if (it.plaque) it.plaque.visible = false;
+    if (it.plaque) { it.plaque.userData.forceHidden = true; it.plaque.visible = false; }
     state.act1Cauldrons += 1; handAnim.mode = "reach"; handAnim.holdTimer = 0.5; sound.playBrazierIgnite();
     if (state.act1Cauldrons >= 4 && !state.act1Done) {
       state.act1Done = true;
@@ -668,30 +718,142 @@ function tryInteract() {
     openReading(cat.seal, `拾獲遺珍・${cat.title}`, cat.quote, "已收錄至右上角「遺珍圖鑑」。");
     updateObjective(); return;
   }
+  if (it.kind === "act4_lamp") {
+    it.done = true; state.act4LampLit = true;
+    const b = actBraziers[it.bIndex]; if (b) { b.lit = true; b.flame.visible = true; b.light.intensity = 5.2; }
+    if (it.plaque) { it.plaque.userData.forceHidden = true; it.plaque.visible = false; }
+    handAnim.mode = "reach"; handAnim.holdTimer = 0.55; sound.playBrazierIgnite();
+    openReading("燈", "中臺寒燈已燃", "邊風急兮城上寒。", "孤燈於半階雪風中搖曳生明，照見通往山頂孤臺的最後十一級石階。");
+    return;
+  }
   if (it.kind === "guqin") {
     const lines = ["邊風急兮城上寒，", "井逕滅兮丘隴殘。", "千齡兮萬代，", "共盡兮何言！"];
     handAnim.mode = "reach"; handAnim.holdTimer = 0.65; sound.playGuqinString(state.act4GuqinStep);
+    spawnQinWave(0, 6.45, -45.5);
     const curStep = state.act4GuqinStep;
     state.act4GuqinStep += 1; it.label = `撫奏 斷弦古琴 (${Math.min(4, state.act4GuqinStep+1)}/4)`; updateObjective();
     if (state.act4GuqinStep >= 4) {
       it.done = true; if (it.mesh) it.mesh.visible = false; state.versesSeen.add("v32"); refreshDrawers();
-      openReading("歌", "〈蕪城之歌〉末弦絕響", "邊風急兮城上寒，井逕滅兮丘隴殘。千齡兮萬代，共盡兮何言！", "四弦奏畢，按下確認進入終章結算。", "《蕪城賦》終章", () => {
-        state.mode = "ending"; document.exitPointerLock?.();
-        statTime.textContent = `${String(Math.floor(state.elapsed/60)).padStart(2,"0")}:${String(Math.floor(state.elapsed%60)).padStart(2,"0")}`;
-        statVerses.textContent = `${state.versesSeen.size} / 32`; statRelics.textContent = `${state.relics.size} / 9`;
-        reticle.classList.add("hidden"); interactPrompt.classList.add("hidden"); mobileControls.classList.add("hidden");
-        endingScreen.classList.remove("hidden");
+      openReading("歌", "〈蕪城之歌〉末弦絕響", "邊風急兮城上寒，井逕滅兮丘隴殘。千齡兮萬代，共盡兮何言！", "四弦既絕，鏡頭將隨餘韻自寒月孤臺緩緩退回五百年前之全盛廣陵……", "《蕪城賦》終章", () => {
+        startEndingRewind();
       });
     } else {
-      openReading("歌", `撫弦 ${curStep + 1} / 4`, lines[curStep], "請再次互動撫奏下一根琴弦。");
+      openReading("歌", `撫弦 ${curStep + 1} / 4`, lines[curStep], "清越琴聲化作金波盪開，請再次互動撫奏下一根琴弦。");
     }
   }
+}
+
+// ============================================================================
+// Cinematic Ending Rewind: Act IV ➔ Act III (Splendor) ➔ Act II ➔ Act I (Dawn)
+// ============================================================================
+function showEndingCard() {
+  rewindCam.active = false;
+  rewindVeil.classList.add("hidden");
+  rewindOverlay.classList.add("hidden");
+  state.mode = "ending";
+  document.exitPointerLock?.();
+  statTime.textContent = `${String(Math.floor(state.elapsed/60)).padStart(2,"0")}:${String(Math.floor(state.elapsed%60)).padStart(2,"0")}`;
+  statVerses.textContent = `${state.versesSeen.size} / 32`;
+  statRelics.textContent = `${state.relics.size} / 9`;
+  hud.classList.add("hidden");
+  reticle.classList.add("hidden");
+  interactPrompt.classList.add("hidden");
+  mobileControls.classList.add("hidden");
+  endingScreen.classList.remove("hidden");
+}
+
+function skipRewind() {
+  state.rewindRunId += 1;
+  showEndingCard();
+}
+
+async function startEndingRewind() {
+  const runId = ++state.rewindRunId;
+  state.mode = "cinematic_rewind";
+  keys.clear();
+  touchMove.forward = touchMove.backward = touchMove.left = touchMove.right = false;
+  document.exitPointerLock?.();
+  endingScreen.classList.add("hidden");
+  hud.classList.add("hidden");
+  reticle.classList.add("hidden");
+  interactPrompt.classList.add("hidden");
+  mobileControls.classList.add("hidden");
+  pillarOrderBar.classList.add("hidden");
+  rewindOverlay.classList.remove("hidden");
+
+  const waitMs = (ms) => new Promise((r) => setTimeout(r, ms));
+  const stages = [
+    {
+      act: 3, era: "肆・蕪城之歌", line: "「邊風急兮城上寒，井逕滅兮丘隴殘……」",
+      from: [0, 7.2, -43.5], to: [0, 5.2, -4.5], lookFrom: [0, 6.2, -48], lookTo: [0, 5.0, -44], dur: 5.2
+    },
+    {
+      act: 2, era: "參・歌堂舞閣", line: "「藻扃黼帳，歌堂舞閣……東都妙姬，南國麗人……」",
+      from: [0, 3.6, -37.0], to: [0, 4.4, 4.5], lookFrom: [0, 2.4, -26], lookTo: [0, 2.6, -22], dur: 5.4
+    },
+    {
+      act: 1, era: "貳・當下蕪城", line: "「澤葵依井，荒葛罥塗……五百餘載，竟瓜剖而豆分……」",
+      from: [0, 4.0, -47.0], to: [0, 4.6, 4.5], lookFrom: [0, 2.6, -36], lookTo: [0, 2.8, -30], dur: 5.0
+    },
+    {
+      act: 0, era: "壹・全盛廣陵", line: "「當昔全盛之時，車掛轊，人駕肩，廛閈撲地，歌吹沸天。」",
+      line2: "「千齡兮萬代，共盡兮何言！」",
+      from: [0, 3.8, -42.0], to: [0, 4.8, 7.2], lookFrom: [0, 2.6, -38], lookTo: [0, 2.6, -34], dur: 6.4
+    }
+  ];
+
+  for (let i = 0; i < stages.length; i++) {
+    if (state.rewindRunId !== runId) return;
+    const st = stages[i];
+    if (i > 0 || state.actIndex !== st.act) {
+      rewindVeil.classList.remove("hidden");
+      await waitMs(620);
+      if (state.rewindRunId !== runId) return;
+      await loadAct(st.act, false, { rewindMode: true });
+      if (state.rewindRunId !== runId) return;
+      sound.playRewindHarmonic(st.act);
+    } else {
+      sound.playRewindHarmonic(st.act);
+    }
+    rewindEra.textContent = st.era;
+    rewindLine.textContent = st.line;
+    rewindCam.fromPos.set(...st.from);
+    rewindCam.toPos.set(...st.to);
+    rewindCam.lookFrom.set(...st.lookFrom);
+    rewindCam.lookTo.set(...st.lookTo);
+    rewindCam.elapsed = 0;
+    rewindCam.dur = st.dur;
+    rewindCam.active = true;
+    camera.position.copy(rewindCam.fromPos);
+    camera.lookAt(rewindCam.lookFrom);
+
+    rewindVeil.classList.add("hidden");
+    if (st.line2) {
+      await waitMs(Math.round(st.dur * 540));
+      if (state.rewindRunId !== runId) return;
+      rewindLine.style.opacity = "0";
+      await waitMs(420);
+      if (state.rewindRunId !== runId) return;
+      rewindLine.textContent = st.line2;
+      rewindLine.style.opacity = "1";
+      await waitMs(Math.round(st.dur * 460));
+    } else {
+      await waitMs(Math.round(st.dur * 1000));
+    }
+  }
+
+  if (state.rewindRunId !== runId) return;
+  showEndingCard();
 }
 
 // Inputs
 const keys = new Set(), touchMove = { forward: false, backward: false, left: false, right: false };
 window.addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
+  if (state.mode === "cinematic_rewind") {
+    if (k === "escape" || k === " ") { e.preventDefault(); skipRewind(); }
+    return;
+  }
   if (state.mode === "reading") {
     if (e.repeat) return;
     if (k === " " || k === "enter" || k === "e" || k === "escape") { e.preventDefault(); closeReading(); }
@@ -754,8 +916,17 @@ document.querySelectorAll(".chap-chip").forEach((b) => b.addEventListener("click
 pauseBtn.addEventListener("click", togglePause); resumeBtn.addEventListener("click", togglePause);
 pauseRestartBtn.addEventListener("click", () => enterAct(state.actIndex));
 exitTitleBtn.addEventListener("click", () => { state.mode = "title"; pauseScreen.classList.add("hidden"); hud.classList.add("hidden"); reticle.classList.add("hidden"); mobileControls.classList.add("hidden"); readingModal.classList.add("hidden"); titleScreen.classList.remove("hidden"); });
-roamBtn.addEventListener("click", () => { endingScreen.classList.add("hidden"); reticle.classList.remove("hidden"); if (state.dpadVisible) mobileControls.classList.remove("hidden"); state.mode = "playing"; });
-restartBtn.addEventListener("click", () => { state.elapsed = 0; state.relics.clear(); state.versesSeen.clear(); state.npcsMet.clear(); state.zonesTriggered.clear(); state.act1Cauldrons = 0; state.act1Done = false; state.runeSeq = []; state.act2GateOpen = false; state.act2GateProg = 0; state.act3Darkened = false; state.act3DarkProgress = 0; state.act4GuqinStep = 0; enterAct(0); });
+skipRewindBtn.addEventListener("click", skipRewind);
+replayRewindBtn.addEventListener("click", () => startEndingRewind());
+roamBtn.addEventListener("click", () => {
+  endingScreen.classList.add("hidden");
+  hud.classList.remove("hidden");
+  reticle.classList.remove("hidden");
+  if (state.dpadVisible) mobileControls.classList.remove("hidden");
+  state.mode = "playing";
+  updateObjective();
+});
+restartBtn.addEventListener("click", () => { state.elapsed = 0; state.relics.clear(); state.versesSeen.clear(); state.npcsMet.clear(); state.zonesTriggered.clear(); state.act1Cauldrons = 0; state.act1Done = false; state.runeSeq = []; state.act2GateOpen = false; state.act2GateProg = 0; state.act3Darkened = false; state.act3DarkProgress = 0; state.act4LampLit = false; state.act4GuqinStep = 0; enterAct(0); });
 lanternBtn.addEventListener("click", () => { state.lanternOn = !state.lanternOn; lanternBtn.classList.toggle("active", state.lanternOn); });
 dpadToggleBtn.addEventListener("click", () => { state.dpadVisible = !state.dpadVisible; mobileControls.classList.toggle("hidden", !state.dpadVisible || state.mode !== "playing"); });
 audioBtn.addEventListener("click", () => { const n = !sound.enabled; sound.setEnabled(n); audioLabel.textContent = n ? "音" : "靜"; });
@@ -782,7 +953,7 @@ window.addEventListener("resize", () => { camera.aspect = window.innerWidth / wi
 
 async function boot() {
   loadingFill.style.width = "20%";
-  const res = await fetch("assets/scenes_meta.json?v=5.0", { cache: "no-store" });
+  const res = await fetch("assets/scenes_meta.json?v=5.1", { cache: "no-store" });
   if (!res.ok) throw new Error(`scenes_meta.json HTTP ${res.status}`);
   state.meta = await res.json();
   state.dpadVisible = "ontouchstart" in window || navigator.maxTouchPoints > 0;
@@ -846,6 +1017,31 @@ function animate(now) {
   palmGroup.rotation.x = rAmt * (handAnim.mode === "pickup" ? 0.35 : -0.25);
   fingers.forEach((fg) => { fg.rotation.x = rAmt * (handAnim.mode === "pickup" ? 0.72 : 0.32); });
 
+  // Expanding golden Guqin soundwave ripples (Act IV)
+  for (let i = actWaves.length - 1; i >= 0; i--) {
+    const w = actWaves[i]; w.age += dt;
+    const p = w.age / w.maxAge;
+    if (p >= 1) { actGroup.remove(w.mesh); actWaves.splice(i, 1); }
+    else { const sc = 1 + p * 18; w.mesh.scale.set(sc, sc, 1); w.mesh.material.opacity = (1 - p) * 0.78; }
+  }
+
+  // Smart visibility & proximity fade for delicate 3D plaques (hidden on Title & Rewind!)
+  const hideAllPlaques = state.mode === "title" || state.mode === "loading" || state.mode === "cinematic_rewind" || state.mode === "ending";
+  for (const item of actPlaques) {
+    const sp = item.sp;
+    if (hideAllPlaques || sp.userData.forceHidden || !sp.parent || !sp.parent.visible) {
+      sp.visible = false; continue;
+    }
+    const wp = sp.getWorldPosition(new THREE.Vector3());
+    const d = Math.hypot(camera.position.x - wp.x, camera.position.z - wp.z);
+    if (d > item.maxDist) { sp.visible = false; }
+    else {
+      sp.visible = true;
+      const fadeStart = item.maxDist * 0.58;
+      sp.material.opacity = d <= fadeStart ? 0.90 : Math.max(0.08, 0.90 * (1 - (d - fadeStart) / (item.maxDist - fadeStart)));
+    }
+  }
+
   handRig.visible = state.mode === "playing" || state.mode === "reading";
   lanternRig.visible = (state.mode === "playing" || state.mode === "reading") && state.lanternOn;
   if (state.lanternOn) { lanternLight.intensity = 5.8 * (1 + Math.sin(t * 11) * 0.1); lBody.rotation.z = Math.sin(t * 2.4) * 0.06; }
@@ -853,11 +1049,19 @@ function animate(now) {
   if (state.mode === "title" || state.mode === "loading") {
     camera.position.set(Math.sin(t * 0.15) * 4.2, 3.8 + Math.sin(t * 0.22) * 0.4, 4.5 - Math.sin(t * 0.1) * 3.8);
     camera.lookAt(0, 2.5, -36);
+  } else if (state.mode === "cinematic_rewind" && rewindCam.active) {
+    rewindCam.elapsed = Math.min(rewindCam.dur, rewindCam.elapsed + dt);
+    const u = rewindCam.elapsed / rewindCam.dur;
+    const ease = u * u * (3 - 2 * u);
+    camera.position.lerpVectors(rewindCam.fromPos, rewindCam.toPos, ease);
+    const lookPt = new THREE.Vector3().lerpVectors(rewindCam.lookFrom, rewindCam.lookTo, ease);
+    camera.lookAt(lookPt);
   } else if (state.mode === "ending") {
-    camera.position.lerp(new THREE.Vector3(0, 7.6, -41.5), dt * 0.7); camera.lookAt(0, 6.2, -80);
+    camera.position.lerp(new THREE.Vector3(Math.sin(t * 0.14) * 2.8, 4.8, 7.2), dt * 0.6);
+    camera.lookAt(0, 2.6, -34);
   } else if (state.mode === "playing") {
     state.elapsed += dt;
-    actSub.textContent = `計時 ${String(Math.floor(state.elapsed/60)).padStart(2,"0")}:${String(Math.floor(state.elapsed%60)).padStart(2,"0")} ｜ 古琴《廣陵散》`;
+    actSub.textContent = `計時 ${String(Math.floor(state.elapsed/60)).padStart(2,"0")}:${String(Math.floor(state.elapsed%60)).padStart(2,"0")}`;
     const deg = (((-state.yaw * 180) / Math.PI) % 360 + 360) % 360;
     compassDir.textContent = deg < 45 || deg >= 315 ? "向北" : deg < 135 ? "向東" : deg < 225 ? "向南" : "向西";
 
