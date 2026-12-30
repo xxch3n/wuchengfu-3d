@@ -177,31 +177,93 @@ export function createTumbleweed() {
   m.position.y = 0.34; return m;
 }
 
-/** High-DPI Floating 3D Diegetic Chinese Plaque Sprite (Professor-Friendly Waypoint!) */
-export function createPlaqueSprite(text, bg = "rgba(18,12,9,0.84)", border = "#e0b46b", textColor = "#fff3dc") {
+/** Refined Classical Chinese Double-Border Ink Plaque Sprite (Delicate, Crisp, Museum-Grade!) */
+export function createPlaqueSprite(text, accent = "#d9b06c", textColor = "#f7ebd4", tint = "ink") {
   const c = document.createElement("canvas");
-  c.width = 512; c.height = 128;
+  c.width = 640; c.height = 128;
   const ctx = c.getContext("2d");
-  ctx.fillStyle = bg;
-  ctx.strokeStyle = border;
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  if (typeof ctx.roundRect === "function") {
-    ctx.roundRect(14, 14, 484, 100, 14);
+
+  const padX = 24, padY = 20, w = 592, h = 88, r = 8;
+  const grad = ctx.createLinearGradient(0, padY, 0, padY + h);
+  if (tint === "seal") {
+    grad.addColorStop(0, "rgba(116, 28, 28, 0.84)");
+    grad.addColorStop(1, "rgba(68, 16, 16, 0.86)");
+  } else if (tint === "jade") {
+    grad.addColorStop(0, "rgba(16, 36, 40, 0.82)");
+    grad.addColorStop(1, "rgba(10, 22, 26, 0.86)");
   } else {
-    ctx.rect(14, 14, 484, 100);
+    grad.addColorStop(0, "rgba(22, 16, 12, 0.80)");
+    grad.addColorStop(1, "rgba(12, 9, 7, 0.84)");
   }
+
+  const drawRounded = (x, y, rw, rh, rad) => {
+    ctx.beginPath();
+    if (typeof ctx.roundRect === "function") ctx.roundRect(x, y, rw, rh, rad);
+    else ctx.rect(x, y, rw, rh);
+  };
+
+  // Translucent lacquer tablet
+  drawRounded(padX, padY, w, h, r);
+  ctx.fillStyle = grad;
   ctx.fill();
+
+  // Outer fine gold hairline
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 2.2;
   ctx.stroke();
+
+  // Inner subtle filigree frame
+  drawRounded(padX + 6, padY + 6, w - 12, h - 12, Math.max(2, r - 3));
+  ctx.strokeStyle = "rgba(235, 200, 138, 0.30)";
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  // Left & right miniature classic diamond ornaments
+  ctx.fillStyle = accent;
+  for (const dx of [padX + 22, padX + w - 22]) {
+    ctx.beginPath();
+    ctx.moveTo(dx, 64 - 5); ctx.lineTo(dx + 5, 64); ctx.lineTo(dx, 64 + 5); ctx.lineTo(dx - 5, 64);
+    ctx.closePath(); ctx.fill();
+  }
+
+  // Refined classical serif typography (clean, airy, never oversized!)
   ctx.fillStyle = textColor;
-  ctx.font = 'bold 42px "Noto Serif TC", "PMingLiU", serif';
+  ctx.font = '600 30px "Noto Serif TC", "PMingLiU", serif';
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(text, 256, 66);
+  ctx.fillText(text, 320, 65);
+
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
-  sp.scale.set(2.8, 0.7, 1);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0.92, depthTest: false }));
+  sp.scale.set(1.78, 0.36, 1);
   sp.renderOrder = 999;
   return sp;
+}
+
+/** Weathered Frontier Stone Stele for Act IV (丘隴殘碑) */
+export function createSteleProp() {
+  const g = new THREE.Group();
+  const stone = new THREE.MeshStandardMaterial({ color: "#52555a", roughness: 0.92 });
+  const frost = new THREE.MeshStandardMaterial({ color: "#b6c4d4", roughness: 0.78 });
+  const base = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.36, 0.75), stone);
+  base.position.y = 0.18; base.castShadow = true; base.receiveShadow = true; g.add(base);
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(0.84, 1.85, 0.28), stone);
+  slab.position.y = 1.25; slab.castShadow = true; slab.receiveShadow = true; g.add(slab);
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.22, 0.38), frost);
+  cap.position.y = 2.24; g.add(cap);
+  return g;
+}
+
+/** Frosted Bronze Beacon Lamp for Act IV Mid-Stair Landing (中臺寒燈) */
+export function createFrostLampProp() {
+  const g = new THREE.Group();
+  const bronze = new THREE.MeshStandardMaterial({ color: "#3d362c", metalness: 0.78, roughness: 0.42 });
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.22, 8), bronze);
+  base.position.y = 0.11; base.castShadow = true; g.add(base);
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.88, 10), bronze);
+  stem.position.y = 0.62; stem.castShadow = true; g.add(stem);
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.16, 0.28, 12), bronze);
+  bowl.position.y = 1.12; bowl.castShadow = true; g.add(bowl);
+  return g;
 }
